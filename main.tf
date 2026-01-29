@@ -22,4 +22,5 @@ module "compute" {
   min_nodes          = var.min_nodes
   max_nodes          = var.max_nodes
   admin_user_arn     = var.admin_user_arn
+  region             = var.aws_region
 }

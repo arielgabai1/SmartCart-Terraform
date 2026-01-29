@@ -7,3 +7,8 @@ output "cluster_name" {
 output "oidc_provider_arn" {
   value = aws_iam_openid_connect_provider.eks.arn
 }
+
+# For External Secrets Operator IRSA
+output "eso_role_arn" {
+  value = aws_iam_role.eso.arn
+}

@@ -29,3 +29,7 @@ variable "max_nodes" {
 variable "admin_user_arn" {
   type = string
 }
+
+variable "region" {
+  type = string
+}
