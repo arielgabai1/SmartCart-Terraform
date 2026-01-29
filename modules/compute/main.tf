@@ -31,7 +31,7 @@ resource "aws_iam_role" "eks_nodes" {
   })
 }
 
-# Required policies: node ops, CNI networking, ECR pull
+# Required policies: Node Ops, CNI Networking, ECR Pull
 locals {
   node_policies = [
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",

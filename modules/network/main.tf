@@ -24,7 +24,7 @@ resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 }
 
-# Public subnets - for internet-facing ALBs
+# Public subnets - For internet-facing ALBs
 resource "aws_subnet" "public" {
   count                   = var.az_count
   vpc_id                  = aws_vpc.main.id
@@ -39,7 +39,7 @@ resource "aws_subnet" "public" {
   }
 }
 
-# Private subnets - for EKS nodes
+# Private subnets - For Nodes
 resource "aws_subnet" "private" {
   count             = var.az_count
   vpc_id            = aws_vpc.main.id
@@ -53,7 +53,7 @@ resource "aws_subnet" "private" {
   }
 }
 
-# Single NAT gateway (cost-optimized)
+# NAT gateway
 resource "aws_eip" "nat" {
   domain     = "vpc"
   depends_on = [aws_internet_gateway.main]
