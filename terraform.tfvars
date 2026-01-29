@@ -1,17 +1,17 @@
-# --- General ---
+# General
 aws_region   = "ap-south-1"
 project_name = "smartcart"
 
-# --- Network ---
+# Network
 network_config = {
   vpc_cidr = "10.0.0.0/16"
   az_count = 2
 }
 
-# --- EKS ---
+# EKS
 eks_config = {
   cluster_name  = "smartcart-eks"
-  version       = "1.34"
+  version       = "1.35"
   instance_type = "t3a.medium"
   scaling = {
     desired = 2

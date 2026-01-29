@@ -62,11 +62,16 @@ resource "aws_eks_cluster" "main" {
     endpoint_public_access  = true # API accessible from internet
   }
 
+  access_config {
+    authentication_mode = "API_AND_CONFIG_MAP"
+  }
+
   depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]
 }
 
+
 # OIDC Provider
-# Enables IAM Roles for Service Accounts (IRSA) 
+# Enables IAM Roles for Service Accounts (IRSA) - Critical Best Practice
 data "tls_certificate" "eks" {
   url = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
@@ -76,6 +81,25 @@ resource "aws_iam_openid_connect_provider" "eks" {
   thumbprint_list = [data.tls_certificate.eks.certificates[0].sha1_fingerprint]
   url             = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
+
+# EKS Access Entry for Ariel
+# Grants admin access to the console user
+resource "aws_eks_access_entry" "ariel" {
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = "arn:aws:iam::043187663485:user/student-Ariel.Gabay"
+  type          = "STANDARD"
+}
+
+resource "aws_eks_access_policy_association" "ariel" {
+  cluster_name  = aws_eks_cluster.main.name
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  principal_arn = aws_eks_access_entry.ariel.principal_arn
+
+  access_scope {
+    type = "cluster"
+  }
+}
+
 
 # EKS Node Group
 # Auto-scaling group of worker nodes
