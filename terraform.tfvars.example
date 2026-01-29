@@ -1,0 +1,17 @@
+# General Settings
+project_name = "smartcart"
+aws_region   = "your_aws_region"
+
+# Network Configuration
+vpc_cidr = "10.0.0.0/16"
+az_count = X
+
+# EKS Cluster Configuration
+eks_version    = "1.35"
+instance_type  = "desired_instance_type"
+desired_nodes  = "2"
+min_nodes      = "1"
+max_nodes      = "3"
+
+# REPLACE THIS with your own IAM User ARN to get admin access in the console
+admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
