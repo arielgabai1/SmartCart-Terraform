@@ -1,34 +1,42 @@
 # General
 variable "aws_region" {
-  description = "AWS region"
-  type        = string
+  type = string
 }
 
 variable "project_name" {
-  description = "Project name for tagging"
-  type        = string
+  type = string
 }
 
 # Network
-variable "network_config" {
-  description = "Network configuration"
-  type = object({
-    vpc_cidr = string
-    az_count = number
-  })
+variable "vpc_cidr" {
+  type = string
+}
+
+variable "az_count" {
+  type = number
 }
 
 # EKS
-variable "eks_config" {
-  description = "EKS Cluster configuration"
-  type = object({
-    cluster_name  = string
-    version       = string
-    instance_type = string
-    scaling = object({
-      desired = number
-      min     = number
-      max     = number
-    })
-  })
+variable "eks_version" {
+  type = string
+}
+
+variable "instance_type" {
+  type = string
+}
+
+variable "desired_nodes" {
+  type = number
+}
+
+variable "min_nodes" {
+  type = number
+}
+
+variable "max_nodes" {
+  type = number
+}
+
+variable "admin_user_arn" {
+  type = string
 }

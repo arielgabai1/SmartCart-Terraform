@@ -8,7 +8,7 @@ terraform {
     }
   }
 
-  # Remote state in S3 with DynamoDB locking
+  # Remote state with locking
   backend "s3" {
     bucket         = "arielgabai-tf-state"
     key            = "smartcart/eks/terraform.tfstate"
@@ -21,7 +21,7 @@ terraform {
 provider "aws" {
   region = var.aws_region
 
-  # Applied to all resources automatically
+  # Applied to all resources
   default_tags {
     tags = {
       Project   = var.project_name

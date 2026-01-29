@@ -1,15 +1,11 @@
 variable "project_name" {
-  description = "Project name for resource naming"
-  type        = string
+  type = string
 }
 
 variable "vpc_cidr" {
-  description = "CIDR block for the VPC"
-  type        = string
+  type = string
 }
 
-variable "availability_zone_count" {
-  description = "Number of availability zones"
-  type        = number
+variable "az_count" {
+  type = number
 }
-

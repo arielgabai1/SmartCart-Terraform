@@ -1,5 +1,4 @@
-# EKS Cluster Role
-# Allows EKS service to manage AWS resources
+# IAM role for EKS control plane
 resource "aws_iam_role" "eks_cluster" {
   name = "${var.cluster_name}-cluster-role"
 
@@ -13,14 +12,12 @@ resource "aws_iam_role" "eks_cluster" {
   })
 }
 
-# Grants EKS permissions (networking, logging, etc.)
 resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
   role       = aws_iam_role.eks_cluster.name
 }
 
-# EKS Node Role
-# Allows EC2 instances to join cluster as worker nodes
+# IAM role for worker nodes
 resource "aws_iam_role" "eks_nodes" {
   name = "${var.cluster_name}-node-role"
 
@@ -34,7 +31,7 @@ resource "aws_iam_role" "eks_nodes" {
   })
 }
 
-# Node policies: worker permissions, CNI networking, ECR pull
+# Required policies: node ops, CNI networking, ECR pull
 locals {
   node_policies = [
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
@@ -49,8 +46,7 @@ resource "aws_iam_role_policy_attachment" "eks_nodes" {
   role       = aws_iam_role.eks_nodes.name
 }
 
-# EKS Cluster
-# Managed Kubernetes control plane
+# EKS cluster
 resource "aws_eks_cluster" "main" {
   name     = var.cluster_name
   version  = var.cluster_version
@@ -58,8 +54,8 @@ resource "aws_eks_cluster" "main" {
 
   vpc_config {
     subnet_ids              = var.private_subnet_ids
-    endpoint_private_access = true # API accessible within VPC
-    endpoint_public_access  = true # API accessible from internet
+    endpoint_private_access = true  # API accessible within VPC
+    endpoint_public_access  = true  # API accessible for kubectl
   }
 
   access_config {
@@ -69,9 +65,7 @@ resource "aws_eks_cluster" "main" {
   depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]
 }
 
-
-# OIDC Provider
-# Enables IAM Roles for Service Accounts (IRSA) - Critical Best Practice
+# OIDC provider - enables IAM roles for service accounts (IRSA)
 data "tls_certificate" "eks" {
   url = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
@@ -82,43 +76,37 @@ resource "aws_iam_openid_connect_provider" "eks" {
   url             = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
 
-# EKS Access Entry for Ariel
-# Grants admin access to the console user
-resource "aws_eks_access_entry" "ariel" {
+# Admin access via EKS access API
+resource "aws_eks_access_entry" "admin" {
   cluster_name  = aws_eks_cluster.main.name
-  principal_arn = "arn:aws:iam::043187663485:user/student-Ariel.Gabay"
-  type          = "STANDARD"
+  principal_arn = var.admin_user_arn
 }
 
-resource "aws_eks_access_policy_association" "ariel" {
+resource "aws_eks_access_policy_association" "admin" {
   cluster_name  = aws_eks_cluster.main.name
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-  principal_arn = aws_eks_access_entry.ariel.principal_arn
+  principal_arn = aws_eks_access_entry.admin.principal_arn
 
   access_scope {
     type = "cluster"
   }
 }
 
-
-# EKS Node Group
-# Auto-scaling group of worker nodes
+# Managed node group
 resource "aws_eks_node_group" "main" {
   cluster_name    = aws_eks_cluster.main.name
   node_group_name = "${var.cluster_name}-nodes"
   node_role_arn   = aws_iam_role.eks_nodes.arn
   subnet_ids      = var.private_subnet_ids
-
-  instance_types = [var.node_instance_type]
-  capacity_type  = "ON_DEMAND"
+  instance_types  = [var.instance_type]
 
   scaling_config {
-    desired_size = var.node_scaling.desired
-    min_size     = var.node_scaling.min
-    max_size     = var.node_scaling.max
+    desired_size = var.desired_nodes
+    min_size     = var.min_nodes
+    max_size     = var.max_nodes
   }
 
-  # Rolling update: max 1 node unavailable at a time
+  # Rolling update: max 1 node unavailable
   update_config {
     max_unavailable = 1
   }
