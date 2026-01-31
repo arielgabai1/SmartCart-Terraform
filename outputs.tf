@@ -16,3 +16,8 @@ output "oidc_provider_arn" {
 output "eso_role_arn" {
   value = module.compute.eso_role_arn
 }
+
+# For ArgoCD Image Updater IRSA
+output "argocd_image_updater_role_arn" {
+  value = module.compute.argocd_image_updater_role_arn
+}

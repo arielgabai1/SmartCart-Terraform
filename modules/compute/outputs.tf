@@ -12,3 +12,8 @@ output "oidc_provider_arn" {
 output "eso_role_arn" {
   value = aws_iam_role.eso.arn
 }
+
+# For ArgoCD Image Updater IRSA
+output "argocd_image_updater_role_arn" {
+  value = aws_iam_role.argocd_image_updater.arn
+}
