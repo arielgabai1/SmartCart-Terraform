@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.23"
+    }
   }
 
   # Remote state with locking
@@ -28,4 +32,19 @@ provider "aws" {
       ManagedBy = "Terraform"
     }
   }
+}
+
+# Kubernetes provider for managing K8s resources
+data "aws_eks_cluster" "main" {
+  name = module.compute.cluster_name
+}
+
+data "aws_eks_cluster_auth" "main" {
+  name = module.compute.cluster_name
+}
+
+provider "kubernetes" {
+  host                   = data.aws_eks_cluster.main.endpoint
+  cluster_ca_certificate = base64decode(data.aws_eks_cluster.main.certificate_authority[0].data)
+  token                  = data.aws_eks_cluster_auth.main.token
 }
