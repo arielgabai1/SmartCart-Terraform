@@ -44,7 +44,7 @@ data "aws_eks_cluster_auth" "main" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = module.compute.cluster_endpoint
     cluster_ca_certificate = base64decode(module.compute.cluster_ca_cert)
     token                  = data.aws_eks_cluster_auth.main.token
