@@ -15,3 +15,6 @@ max_nodes      = "3"
 
 # REPLACE THIS with your own IAM User ARN to get admin access in the console
 admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
+
+# GitLab access token for ArgoCD
+gitlab_token = "glpat-xxxxxxxxxxxxxxxxxxxx"

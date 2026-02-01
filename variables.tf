@@ -40,3 +40,9 @@ variable "max_nodes" {
 variable "admin_user_arn" {
   type = string
 }
+
+# ArgoCD
+variable "gitlab_token" {
+  type      = string
+  sensitive = true
+}
