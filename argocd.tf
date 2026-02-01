@@ -65,12 +65,12 @@ resource "kubernetes_manifest" "argocd_infra_app" {
   depends_on = [helm_release.argocd]
 }
 
-resource "kubernetes_manifest" "argocd_smartcart_app" {
+resource "kubernetes_manifest" "argocd_apps" {
   manifest = {
     apiVersion = "argoproj.io/v1alpha1"
     kind       = "Application"
     metadata = {
-      name      = "smartcart"
+      name      = "smartcart-apps"
       namespace = "argocd"
     }
     spec = {
@@ -78,11 +78,11 @@ resource "kubernetes_manifest" "argocd_smartcart_app" {
       source = {
         repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
         targetRevision = "HEAD"
-        path           = "smartcart"
+        path           = "apps"
       }
       destination = {
         server    = "https://kubernetes.default.svc"
-        namespace = "smartcart"
+        namespace = "argocd"
       }
       syncPolicy = {
         automated = {
@@ -97,7 +97,6 @@ resource "kubernetes_manifest" "argocd_smartcart_app" {
             maxDuration = "5m"
           }
         }
-        syncOptions = ["CreateNamespace=true"]
       }
     }
   }
