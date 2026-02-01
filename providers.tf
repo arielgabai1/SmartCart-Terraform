@@ -10,9 +10,9 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 3.0"
     }
-    kubernetes = {
-      source  = "hashicorp/kubernetes"
-      version = "~> 3.0"
+    kubectl = {
+      source  = "gavinbunney/kubectl"
+      version = "~> 1.19.0"
     }
   }
 
@@ -51,8 +51,9 @@ provider "helm" {
   }
 }
 
-provider "kubernetes" {
+provider "kubectl" {
   host                   = module.compute.cluster_endpoint
   cluster_ca_certificate = base64decode(module.compute.cluster_ca_cert)
   token                  = data.aws_eks_cluster_auth.main.token
+  load_config_file       = false
 }
