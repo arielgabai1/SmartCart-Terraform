@@ -19,69 +19,88 @@ resource "helm_release" "argocd" {
           }
         }
       }
-      server = {
-        additionalApplications = [
-          {
-            name      = "smartcart-infrastructure"
-            namespace = "argocd"
-            project   = "default"
-            source = {
-              repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
-              targetRevision = "HEAD"
-              path           = "infra-apps"
-            }
-            destination = {
-              server    = "https://kubernetes.default.svc"
-              namespace = "argocd"
-            }
-            syncPolicy = {
-              automated = {
-                prune    = true
-                selfHeal = true
-              }
-              retry = {
-                limit = 5
-                backoff = {
-                  duration    = "20s"
-                  factor      = 2
-                  maxDuration = "5m"
-                }
-              }
-            }
-          },
-          {
-            name      = "smartcart"
-            namespace = "argocd"
-            project   = "default"
-            source = {
-              repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
-              targetRevision = "HEAD"
-              path           = "smartcart"
-            }
-            destination = {
-              server    = "https://kubernetes.default.svc"
-              namespace = "smartcart"
-            }
-            syncPolicy = {
-              automated = {
-                prune    = true
-                selfHeal = true
-              }
-              retry = {
-                limit = 5
-                backoff = {
-                  duration    = "20s"
-                  factor      = 2
-                  maxDuration = "5m"
-                }
-              }
-              syncOptions = ["CreateNamespace=true"]
-            }
-          }
-        ]
-      }
     })
   ]
 
   depends_on = [module.compute]
+}
+
+# Bootstrap applications via Kubernetes manifests
+resource "kubernetes_manifest" "argocd_infra_app" {
+  manifest = {
+    apiVersion = "argoproj.io/v1alpha1"
+    kind       = "Application"
+    metadata = {
+      name      = "smartcart-infrastructure"
+      namespace = "argocd"
+    }
+    spec = {
+      project = "default"
+      source = {
+        repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
+        targetRevision = "HEAD"
+        path           = "infra-apps"
+      }
+      destination = {
+        server    = "https://kubernetes.default.svc"
+        namespace = "argocd"
+      }
+      syncPolicy = {
+        automated = {
+          prune    = true
+          selfHeal = true
+        }
+        retry = {
+          limit = 5
+          backoff = {
+            duration    = "20s"
+            factor      = 2
+            maxDuration = "5m"
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [helm_release.argocd]
+}
+
+resource "kubernetes_manifest" "argocd_smartcart_app" {
+  manifest = {
+    apiVersion = "argoproj.io/v1alpha1"
+    kind       = "Application"
+    metadata = {
+      name      = "smartcart"
+      namespace = "argocd"
+    }
+    spec = {
+      project = "default"
+      source = {
+        repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
+        targetRevision = "HEAD"
+        path           = "smartcart"
+      }
+      destination = {
+        server    = "https://kubernetes.default.svc"
+        namespace = "smartcart"
+      }
+      syncPolicy = {
+        automated = {
+          prune    = true
+          selfHeal = true
+        }
+        retry = {
+          limit = 5
+          backoff = {
+            duration    = "20s"
+            factor      = 2
+            maxDuration = "5m"
+          }
+        }
+        syncOptions = ["CreateNamespace=true"]
+      }
+    }
+  }
+
+  depends_on = [helm_release.argocd]
 }
