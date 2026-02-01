@@ -92,6 +92,24 @@ resource "aws_eks_access_policy_association" "admin" {
   }
 }
 
+# CI/CD server access
+resource "aws_eks_access_entry" "cicd" {
+  count         = var.cicd_role_arn != "" ? 1 : 0
+  cluster_name  = aws_eks_cluster.main.name
+  principal_arn = var.cicd_role_arn
+}
+
+resource "aws_eks_access_policy_association" "cicd" {
+  count         = var.cicd_role_arn != "" ? 1 : 0
+  cluster_name  = aws_eks_cluster.main.name
+  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  principal_arn = aws_eks_access_entry.cicd[0].principal_arn
+
+  access_scope {
+    type = "cluster"
+  }
+}
+
 # Managed node group
 resource "aws_eks_node_group" "main" {
   cluster_name    = aws_eks_cluster.main.name
