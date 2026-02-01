@@ -19,87 +19,78 @@ resource "helm_release" "argocd" {
           }
         }
       }
+      extraObjects = [
+        {
+          apiVersion = "argoproj.io/v1alpha1"
+          kind       = "Application"
+          metadata = {
+            name      = "smartcart-infrastructure"
+            namespace = "argocd"
+          }
+          spec = {
+            project = "default"
+            source = {
+              repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
+              targetRevision = "HEAD"
+              path           = "infra-apps"
+            }
+            destination = {
+              server    = "https://kubernetes.default.svc"
+              namespace = "argocd"
+            }
+            syncPolicy = {
+              automated = {
+                prune    = true
+                selfHeal = true
+              }
+              retry = {
+                limit = 5
+                backoff = {
+                  duration    = "20s"
+                  factor      = 2
+                  maxDuration = "5m"
+                }
+              }
+            }
+          }
+        },
+        {
+          apiVersion = "argoproj.io/v1alpha1"
+          kind       = "Application"
+          metadata = {
+            name      = "smartcart-apps"
+            namespace = "argocd"
+          }
+          spec = {
+            project = "default"
+            source = {
+              repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
+              targetRevision = "HEAD"
+              path           = "apps"
+            }
+            destination = {
+              server    = "https://kubernetes.default.svc"
+              namespace = "argocd"
+            }
+            syncPolicy = {
+              automated = {
+                prune    = true
+                selfHeal = true
+              }
+              retry = {
+                limit = 5
+                backoff = {
+                  duration    = "20s"
+                  factor      = 2
+                  maxDuration = "5m"
+                }
+              }
+            }
+          }
+        }
+      ]
     })
   ]
 
   depends_on = [module.compute]
-}
-
-# Bootstrap ArgoCD Applications via kubernetes_manifest
-resource "kubernetes_manifest" "argocd_app_infrastructure" {
-  manifest = {
-    apiVersion = "argoproj.io/v1alpha1"
-    kind       = "Application"
-    metadata = {
-      name      = "smartcart-infrastructure"
-      namespace = "argocd"
-    }
-    spec = {
-      project = "default"
-      source = {
-        repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
-        targetRevision = "HEAD"
-        path           = "infra-apps"
-      }
-      destination = {
-        server    = "https://kubernetes.default.svc"
-        namespace = "argocd"
-      }
-      syncPolicy = {
-        automated = {
-          prune    = true
-          selfHeal = true
-        }
-        retry = {
-          limit = 5
-          backoff = {
-            duration    = "20s"
-            factor      = 2
-            maxDuration = "5m"
-          }
-        }
-      }
-    }
-  }
-
-  depends_on = [helm_release.argocd]
-}
-
-resource "kubernetes_manifest" "argocd_app_apps" {
-  manifest = {
-    apiVersion = "argoproj.io/v1alpha1"
-    kind       = "Application"
-    metadata = {
-      name      = "smartcart-apps"
-      namespace = "argocd"
-    }
-    spec = {
-      project = "default"
-      source = {
-        repoURL        = "https://gitlab.com/arielgabai/smartcart-gitops.git"
-        targetRevision = "HEAD"
-        path           = "apps"
-      }
-      destination = {
-        server    = "https://kubernetes.default.svc"
-        namespace = "argocd"
-      }
-      syncPolicy = {
-        automated = {
-          prune    = true
-          selfHeal = true
-        }
-        retry = {
-          limit = 5
-          backoff = {
-            duration    = "20s"
-            factor      = 2
-            maxDuration = "5m"
-          }
-        }
-      }
-    }
-  }
-
-  depends_on = [helm_release.argocd]
 }
