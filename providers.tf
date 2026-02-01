@@ -38,24 +38,21 @@ provider "aws" {
   }
 }
 
+# Auth token for EKS cluster
+data "aws_eks_cluster_auth" "main" {
+  name = module.compute.cluster_name
+}
+
 provider "helm" {
   kubernetes {
     host                   = module.compute.cluster_endpoint
     cluster_ca_certificate = base64decode(module.compute.cluster_ca_cert)
-    exec {
-      api_version = "client.authentication.k8s.io/v1beta1"
-      command     = "aws"
-      args        = ["eks", "get-token", "--cluster-name", module.compute.cluster_name, "--region", var.aws_region]
-    }
+    token                  = data.aws_eks_cluster_auth.main.token
   }
 }
 
 provider "kubernetes" {
   host                   = module.compute.cluster_endpoint
   cluster_ca_certificate = base64decode(module.compute.cluster_ca_cert)
-  exec {
-    api_version = "client.authentication.k8s.io/v1beta1"
-    command     = "aws"
-    args        = ["eks", "get-token", "--cluster-name", module.compute.cluster_name, "--region", var.aws_region]
-  }
+  token                  = data.aws_eks_cluster_auth.main.token
 }
