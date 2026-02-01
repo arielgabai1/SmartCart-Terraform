@@ -26,7 +26,7 @@ resource "helm_release" "argocd" {
 }
 
 # Bootstrap Applications (after ArgoCD CRDs exist)
-resource "kubectl_manifest" "argocd_apps" {
+resource "kubectl_manifest" "argocd_infrastructure" {
   yaml_body = <<-YAML
     apiVersion: argoproj.io/v1alpha1
     kind: Application
@@ -52,7 +52,13 @@ resource "kubectl_manifest" "argocd_apps" {
             duration: 20s
             factor: 2
             maxDuration: 5m
-    ---
+  YAML
+
+  depends_on = [helm_release.argocd]
+}
+
+resource "kubectl_manifest" "argocd_apps" {
+  yaml_body = <<-YAML
     apiVersion: argoproj.io/v1alpha1
     kind: Application
     metadata:
@@ -79,5 +85,5 @@ resource "kubectl_manifest" "argocd_apps" {
             maxDuration: 5m
   YAML
 
-  depends_on = [helm_release.argocd]
+  depends_on = [kubectl_manifest.argocd_infrastructure]
 }
