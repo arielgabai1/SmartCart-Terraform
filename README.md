@@ -1,6 +1,6 @@
 # SmartCart EKS Infrastructure
 
-Terraform configuration for deploying an EKS cluster on AWS.
+Terraform configuration for deploying an EKS cluster on AWS with ArgoCD GitOps automation.
 
 ## Architecture
 
@@ -27,12 +27,20 @@ Terraform configuration for deploying an EKS cluster on AWS.
 ## Usage
 
 ```bash
+# Set GitLab token for ArgoCD
+export TF_VAR_gitlab_token="glpat-xxxxxxxxxxxxxxxxxxxx"
+
 terraform init
 terraform apply
 
 # Configure kubectl
 aws eks update-kubeconfig --region ap-south-1 --name smartcart-eks
+
+# Verify ArgoCD and applications
+kubectl get applications -n argocd
 ```
+
+After apply, ArgoCD is automatically installed and GitOps applications are bootstrapped.
 
 ## Configuration
 
@@ -49,15 +57,17 @@ desired_nodes  = 2
 min_nodes      = 2
 max_nodes      = 3
 admin_user_arn = "arn:aws:iam::ACCOUNT:user/USERNAME"
+gitlab_token   = "glpat-xxxxxxxxxxxxxxxxxxxx"  # Or use TF_VAR_gitlab_token
 ```
 
 ## Structure
 
 ```
 ├── main.tf          # Module composition
+├── argocd.tf        # ArgoCD installation and GitOps bootstrap
 ├── variables.tf     # Input variables
 ├── outputs.tf       # Outputs
-├── providers.tf     # Provider config
+├── providers.tf     # AWS, Helm, Kubernetes providers
 ├── terraform.tfvars # Values
 └── modules/
     ├── network/     # VPC, subnets, NAT
