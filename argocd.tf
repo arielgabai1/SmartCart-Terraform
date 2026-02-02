@@ -9,15 +9,16 @@ resource "helm_release" "external_secrets" {
   wait             = true
   timeout          = 300
 
-  set {
-    name  = "installCRDs"
-    value = "true"
-  }
-
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = module.compute.eso_role_arn
-  }
+  values = [
+    yamlencode({
+      installCRDs = true
+      serviceAccount = {
+        annotations = {
+          "eks.amazonaws.com/role-arn" = module.compute.eso_role_arn
+        }
+      }
+    })
+  ]
 
   depends_on = [module.compute]
 }
