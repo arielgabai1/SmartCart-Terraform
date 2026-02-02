@@ -25,7 +25,7 @@ resource "helm_release" "external_secrets" {
 # ClusterSecretStore for AWS Secrets Manager
 resource "kubectl_manifest" "cluster_secret_store" {
   yaml_body = <<YAML
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ClusterSecretStore
 metadata:
   name: aws-secrets-manager
@@ -47,7 +47,7 @@ YAML
 # ExternalSecret for ArgoCD GitLab repository credentials
 resource "kubectl_manifest" "argocd_repo_secret" {
   yaml_body = <<YAML
-apiVersion: external-secrets.io/v1beta1
+apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
   name: argocd-repo-creds
