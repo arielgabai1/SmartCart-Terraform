@@ -79,6 +79,12 @@ YAML
   depends_on = [kubectl_manifest.cluster_secret_store, helm_release.argocd]
 }
 
+# Wait for ExternalSecret to sync
+resource "time_sleep" "wait_for_secret_sync" {
+  depends_on      = [kubectl_manifest.argocd_repo_secret]
+  create_duration = "30s"
+}
+
 # ArgoCD
 resource "helm_release" "argocd" {
   name             = "argocd"
@@ -121,7 +127,7 @@ spec:
         maxDuration: 5m
 YAML
 
-  depends_on = [helm_release.argocd, kubectl_manifest.argocd_repo_secret]
+  depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
 }
 
 resource "kubectl_manifest" "argocd_apps" {
