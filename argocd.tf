@@ -1,10 +1,81 @@
-# GitLab token from SSM
-data "aws_secretsmanager_secret_version" "smartcart_secrets" {
-  secret_id = "smartcart/secrets"
+# External Secrets Operator
+resource "helm_release" "external_secrets" {
+  name             = "external-secrets"
+  repository       = "https://charts.external-secrets.io"
+  chart            = "external-secrets"
+  version          = "0.12.1"
+  namespace        = "external-secrets"
+  create_namespace = true
+  wait             = true
+  timeout          = 300
+
+  set {
+    name  = "installCRDs"
+    value = "true"
+  }
+
+  set {
+    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
+    value = module.compute.eso_role_arn
+  }
+
+  depends_on = [module.compute]
 }
 
-locals {
-  gitlab_token = jsondecode(data.aws_secretsmanager_secret_version.smartcart_secrets.secret_string)["gitlab_token"]
+# ClusterSecretStore for AWS Secrets Manager
+resource "kubectl_manifest" "cluster_secret_store" {
+  yaml_body = <<YAML
+apiVersion: external-secrets.io/v1beta1
+kind: ClusterSecretStore
+metadata:
+  name: aws-secrets-manager
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: ${var.aws_region}
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+YAML
+
+  depends_on = [helm_release.external_secrets]
+}
+
+# ExternalSecret for ArgoCD GitLab repository credentials
+resource "kubectl_manifest" "argocd_repo_secret" {
+  yaml_body = <<YAML
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: argocd-repo-creds
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-secrets-manager
+    kind: ClusterSecretStore
+  target:
+    name: repo-smartcart-gitops
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      data:
+        url: https://gitlab.com/arielgabai/smartcart-gitops.git
+        username: arielgabai
+        password: "{{ .gitlab_token }}"
+        type: git
+  data:
+    - secretKey: gitlab_token
+      remoteRef:
+        key: smartcart/secrets
+        property: gitlab_token
+YAML
+
+  depends_on = [kubectl_manifest.cluster_secret_store, helm_release.argocd]
 }
 
 # ArgoCD
@@ -16,20 +87,6 @@ resource "helm_release" "argocd" {
   create_namespace = true
   wait             = true
   timeout          = 300
-
-  values = [
-    yamlencode({
-      configs = {
-        repositories = {
-          smartcart-gitops = {
-            url      = "https://gitlab.com/arielgabai/smartcart-gitops.git"
-            username = "arielgabai"
-            password = local.gitlab_token
-          }
-        }
-      }
-    })
-  ]
 
   depends_on = [module.compute]
 }
@@ -63,7 +120,7 @@ spec:
         maxDuration: 5m
 YAML
 
-  depends_on = [helm_release.argocd]
+  depends_on = [helm_release.argocd, kubectl_manifest.argocd_repo_secret]
 }
 
 resource "kubectl_manifest" "argocd_apps" {
