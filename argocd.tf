@@ -1,3 +1,12 @@
+# GitLab token from SSM
+data "aws_secretsmanager_secret_version" "smartcart_secrets" {
+  secret_id = "smartcart/secrets"
+}
+
+locals {
+  gitlab_token = jsondecode(data.aws_secretsmanager_secret_version.smartcart_secrets.secret_string)["gitlab_token"]
+}
+
 # ArgoCD
 resource "helm_release" "argocd" {
   name             = "argocd"
@@ -15,7 +24,7 @@ resource "helm_release" "argocd" {
           smartcart-gitops = {
             url      = "https://gitlab.com/arielgabai/smartcart-gitops.git"
             username = "arielgabai"
-            password = var.gitlab_token
+            password = local.gitlab_token
           }
         }
       }

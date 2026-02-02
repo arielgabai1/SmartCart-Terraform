@@ -45,8 +45,3 @@ variable "cicd_role_arn" {
   type    = string
 }
 
-# ArgoCD
-variable "gitlab_token" {
-  type      = string
-  sensitive = true
-}
