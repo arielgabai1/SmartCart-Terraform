@@ -14,28 +14,43 @@ fi
 
 echo "Cleaning up resources in VPC: $VPC_ID"
 
-# Delete ALB/NLB load balancers in VPC
+# Delete ALB/NLB load balancers tagged with cluster (in VPC)
 echo "Deleting ALB/NLB load balancers..."
 for arn in $(aws elbv2 describe-load-balancers --region $REGION --query "LoadBalancers[?VpcId=='$VPC_ID'].LoadBalancerArn" --output text 2>/dev/null || echo ""); do
   [ -z "$arn" ] && continue
-  echo "  Deleting: $arn"
-  aws elbv2 delete-load-balancer --load-balancer-arn "$arn" --region $REGION || true
+  # Only delete if tagged with our cluster
+  has_tag=$(aws elbv2 describe-tags --resource-arns "$arn" --region $REGION \
+    --query "TagDescriptions[].Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME' || Key=='elbv2.k8s.aws/cluster']" --output text 2>/dev/null || echo "")
+  if [ -n "$has_tag" ]; then
+    echo "  Deleting: $arn"
+    aws elbv2 delete-load-balancer --load-balancer-arn "$arn" --region $REGION || true
+  fi
 done
 
-# Delete classic ELBs in VPC
+# Delete classic ELBs tagged with cluster (in VPC)
 echo "Deleting classic ELBs..."
 for elb in $(aws elb describe-load-balancers --region $REGION --query "LoadBalancerDescriptions[?VPCId=='$VPC_ID'].LoadBalancerName" --output text 2>/dev/null || echo ""); do
   [ -z "$elb" ] && continue
-  echo "  Deleting: $elb"
-  aws elb delete-load-balancer --load-balancer-name "$elb" --region $REGION || true
+  # Only delete if tagged with our cluster
+  has_tag=$(aws elb describe-tags --load-balancer-names "$elb" --region $REGION \
+    --query "TagDescriptions[].Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME']" --output text 2>/dev/null || echo "")
+  if [ -n "$has_tag" ]; then
+    echo "  Deleting: $elb"
+    aws elb delete-load-balancer --load-balancer-name "$elb" --region $REGION || true
+  fi
 done
 
-# Delete target groups in VPC
+# Delete target groups tagged with cluster (in VPC)
 echo "Deleting target groups..."
 for tg in $(aws elbv2 describe-target-groups --region $REGION --query "TargetGroups[?VpcId=='$VPC_ID'].TargetGroupArn" --output text 2>/dev/null || echo ""); do
   [ -z "$tg" ] && continue
-  echo "  Deleting: $tg"
-  aws elbv2 delete-target-group --target-group-arn "$tg" --region $REGION || true
+  # Only delete if tagged with our cluster
+  has_tag=$(aws elbv2 describe-tags --resource-arns "$tg" --region $REGION \
+    --query "TagDescriptions[].Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME' || Key=='elbv2.k8s.aws/cluster']" --output text 2>/dev/null || echo "")
+  if [ -n "$has_tag" ]; then
+    echo "  Deleting: $tg"
+    aws elbv2 delete-target-group --target-group-arn "$tg" --region $REGION || true
+  fi
 done
 
 # Wait for LB ENIs to be released
@@ -80,27 +95,68 @@ for alloc in $(aws ec2 describe-addresses --region $REGION --query "Addresses[?T
   aws ec2 release-address --allocation-id "$alloc" --region $REGION || true
 done
 
-# Delete ENIs in VPC (retry loop for attached ENIs)
+# Delete ENIs created by EKS/Kubernetes (retry loop for attached ENIs)
 echo "Deleting ENIs..."
 for attempt in 1 2 3; do
   remaining=0
   for eni in $(aws ec2 describe-network-interfaces --region $REGION --filters "Name=vpc-id,Values=$VPC_ID" --query 'NetworkInterfaces[?Status==`available`].NetworkInterfaceId' --output text 2>/dev/null || echo ""); do
     [ -z "$eni" ] && continue
-    echo "  Deleting: $eni"
-    aws ec2 delete-network-interface --network-interface-id "$eni" --region $REGION || remaining=$((remaining + 1))
+    # Only delete if tagged with our cluster or is EKS-managed
+    has_tag=$(aws ec2 describe-tags --region $REGION --filters "Name=resource-id,Values=$eni" \
+      --query "Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME' || Key=='aws:eks:cluster-name' || starts_with(Key, 'eks:')]" --output text 2>/dev/null || echo "")
+    # Also check ENI description for EKS patterns
+    desc=$(aws ec2 describe-network-interfaces --region $REGION --network-interface-ids "$eni" \
+      --query 'NetworkInterfaces[0].Description' --output text 2>/dev/null || echo "")
+    if [ -n "$has_tag" ] || [[ "$desc" == *"EKS"* ]] || [[ "$desc" == *"eks"* ]] || [[ "$desc" == *"$CLUSTER_NAME"* ]]; then
+      echo "  Deleting: $eni"
+      aws ec2 delete-network-interface --network-interface-id "$eni" --region $REGION || remaining=$((remaining + 1))
+    fi
   done
   [ $remaining -eq 0 ] && break
   echo "  Retry $attempt: $remaining ENIs remaining, waiting..."
   sleep 30
 done
 
-# Delete security groups (except default)
+# Delete security groups tagged with cluster (except default)
 echo "Deleting security groups..."
 for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vpc-id,Values=$VPC_ID" --query 'SecurityGroups[?GroupName!=`default`].GroupId' --output text 2>/dev/null || echo ""); do
   [ -z "$sg" ] && continue
-  echo "  Deleting: $sg"
-  aws ec2 delete-security-group --group-id "$sg" --region $REGION || true
+  # Only delete if tagged with our cluster or created by EKS
+  has_tag=$(aws ec2 describe-tags --region $REGION --filters "Name=resource-id,Values=$sg" \
+    --query "Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME' || Key=='aws:eks:cluster-name']" --output text 2>/dev/null || echo "")
+  if [ -n "$has_tag" ]; then
+    echo "  Deleting: $sg"
+    aws ec2 delete-security-group --group-id "$sg" --region $REGION || true
+  fi
 done
 
 echo "Resource cleanup complete, running terraform destroy..."
 terraform destroy "$@"
+
+# Delete orphaned EBS volumes after cluster is gone
+echo "Cleaning up orphaned EBS volumes..."
+for vol in $(aws ec2 describe-volumes --region $REGION --filters \
+  "Name=tag-key,Values=kubernetes.io/cluster/$CLUSTER_NAME" \
+  "Name=status,Values=available" \
+  --query 'Volumes[].VolumeId' --output text 2>/dev/null || echo ""); do
+  [ -z "$vol" ] && continue
+  echo "  Deleting: $vol"
+  aws ec2 delete-volume --volume-id "$vol" --region $REGION || true
+done
+
+# Also check for volumes created by EBS CSI driver
+for vol in $(aws ec2 describe-volumes --region $REGION --filters \
+  "Name=tag:kubernetes.io/created-for/pvc/namespace,Values=*" \
+  "Name=status,Values=available" \
+  --query 'Volumes[].VolumeId' --output text 2>/dev/null || echo ""); do
+  [ -z "$vol" ] && continue
+  # Verify it belongs to our cluster
+  cluster_tag=$(aws ec2 describe-tags --region $REGION --filters "Name=resource-id,Values=$vol" \
+    --query "Tags[?Key=='kubernetes.io/cluster/$CLUSTER_NAME'].Value" --output text 2>/dev/null || echo "")
+  if [ -n "$cluster_tag" ]; then
+    echo "  Deleting CSI volume: $vol"
+    aws ec2 delete-volume --volume-id "$vol" --region $REGION || true
+  fi
+done
+
+echo "Cleanup complete."
