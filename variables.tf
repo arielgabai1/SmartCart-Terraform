@@ -58,3 +58,22 @@ variable "secrets_manager_prefix" {
   type = string
 }
 
+# CDN
+variable "frontend_domain" {
+  type = string
+}
+
+variable "api_origin_domain" {
+  type = string
+}
+
+# Cloudflare
+variable "cloudflare_api_token" {
+  type      = string
+  sensitive = true
+}
+
+variable "cloudflare_zone_id" {
+  type = string
+}
+

@@ -20,3 +20,11 @@ admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
 gitops_repo_url        = "https://gitlab.com/youruser/your-gitops-repo.git"
 gitops_username        = "youruser"
 secrets_manager_prefix = "smartcart/secrets"
+
+# CDN
+frontend_domain   = "smartcart.yourdomain.com"
+api_origin_domain = "origin.yourdomain.com"
+
+# Cloudflare (put in secret.tfvars, not here)
+cloudflare_api_token = "your-cloudflare-api-token"
+cloudflare_zone_id   = "your-cloudflare-zone-id"
