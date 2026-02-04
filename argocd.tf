@@ -65,14 +65,14 @@ spec:
         labels:
           argocd.argoproj.io/secret-type: repository
       data:
-        url: https://gitlab.com/arielgabai/smartcart-gitops.git
-        username: arielgabai
+        url: ${var.gitops_repo_url}
+        username: ${var.gitops_username}
         password: "{{ .gitlab_token }}"
         type: git
   data:
     - secretKey: gitlab_token
       remoteRef:
-        key: smartcart/secrets
+        key: ${var.secrets_manager_prefix}
         property: gitlab_token
 YAML
 
@@ -87,7 +87,7 @@ resource "time_sleep" "wait_for_secret_sync" {
 
 # Read secrets from AWS Secrets Manager
 data "aws_secretsmanager_secret_version" "smartcart" {
-  secret_id = "smartcart/secrets"
+  secret_id = var.secrets_manager_prefix
 }
 
 locals {
@@ -143,7 +143,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://gitlab.com/arielgabai/smartcart-gitops.git
+    repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
     path: infra-apps
   destination:
@@ -174,7 +174,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://gitlab.com/arielgabai/smartcart-gitops.git
+    repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
     path: apps
   destination:

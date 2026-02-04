@@ -6,76 +6,93 @@ Terraform configuration for deploying an EKS cluster on AWS with ArgoCD GitOps a
 
 ```
                               VPC (10.0.0.0/16)
-                                     │
+                                     |
                             Internet Gateway
-                                     │
-              ┌──────────────────────┴──────────────────────┐
-              │                                             │
-       Public Subnet (AZ-1)                        Public Subnet (AZ-2)
-        10.0.0.0/24                                  10.0.1.0/24
-              │
+                                     |
+              +-----------------------+-----------------------+
+              |                                               |
+       Public Subnet (AZ-1)                        Public Subnet (AZ-N)
+              |
          NAT Gateway
-              │
-              ├──────────────────────┬──────────────────────┤
-              │                      │                      │
-      Private Subnet (AZ-1)   Private Subnet (AZ-2)   EKS Control Plane
-        10.0.10.0/24            10.0.11.0/24             (Managed)
-              │                      │
-          EKS Node               EKS Node
+              |
+              +-------------------+-------------------+
+              |                   |                   |
+      Private Subnet (AZ-1)  ... Private Subnet   EKS Control Plane
+                                   (AZ-N)            (Managed)
+              |                   |
+          EKS Nodes           EKS Nodes
 ```
+
+Components deployed on the cluster:
+- **External Secrets Operator** - syncs secrets from AWS Secrets Manager
+- **ArgoCD** - GitOps continuous delivery
+- **EBS CSI Driver** - persistent volume support
 
 ## Usage
 
 ```bash
-# Set GitLab token for ArgoCD
-export TF_VAR_gitlab_token="glpat-xxxxxxxxxxxxxxxxxxxx"
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values
 
 terraform init
-terraform apply
+terraform plan -out=tfplan
+terraform apply tfplan
 
-# Configure kubectl
-aws eks update-kubeconfig --region ap-south-1 --name smartcart-eks
+# Configure kubectl (printed as output)
+aws eks update-kubeconfig --region <region> --name <project>-eks
 
-# Verify ArgoCD and applications
+# Verify
 kubectl get applications -n argocd
 ```
 
-After apply, ArgoCD is automatically installed and GitOps applications are bootstrapped.
+After apply, ArgoCD is installed and bootstraps two Application CRs that sync from your GitOps repo.
 
 ## Configuration
 
-Edit `terraform.tfvars` to customize:
+Edit `terraform.tfvars`:
 
 ```hcl
-aws_region     = "ap-south-1"
-project_name   = "smartcart"
-vpc_cidr       = "10.0.0.0/16"
-az_count       = 2
+# General
+aws_region   = "ap-south-1"
+project_name = "smartcart"
+
+# Network
+vpc_cidr = "10.0.0.0/16"
+az_count = 3
+
+# EKS
 eks_version    = "1.35"
 instance_type  = "t3a.medium"
-desired_nodes  = 2
-min_nodes      = 2
+desired_nodes  = 3
+min_nodes      = 3
 max_nodes      = 3
 admin_user_arn = "arn:aws:iam::ACCOUNT:user/USERNAME"
-gitlab_token   = "glpat-xxxxxxxxxxxxxxxxxxxx"  # Or use TF_VAR_gitlab_token
+cicd_role_arn  = "arn:aws:iam::ACCOUNT:role/ROLE"  # optional
+
+# GitOps
+gitops_repo_url        = "https://gitlab.com/user/gitops-repo.git"
+gitops_username        = "username"
+secrets_manager_prefix = "smartcart/secrets"
 ```
 
 ## Structure
 
 ```
-├── main.tf          # Module composition
-├── argocd.tf        # ArgoCD installation and GitOps bootstrap
+├── main.tf          # Module composition, locals
+├── argocd.tf        # ESO, ClusterSecretStore, ArgoCD, GitOps Applications
 ├── variables.tf     # Input variables
-├── outputs.tf       # Outputs
-├── providers.tf     # AWS, Helm, Kubernetes providers
-├── terraform.tfvars # Values
+├── outputs.tf       # kubectl configuration command
+├── providers.tf     # AWS, Helm, kubectl, time providers + S3 backend
+├── destroy.sh       # Pre-destroy cleanup script for orphaned AWS resources
 └── modules/
-    ├── network/     # VPC, subnets, NAT
-    └── compute/     # EKS, nodes, IAM
+    ├── network/     # VPC, subnets, NAT, route tables
+    └── compute/     # EKS cluster, node group, IAM roles, IRSA, EBS CSI
 ```
 
 ## Cleanup
 
+Use the destroy script to clean up Kubernetes-created AWS resources (load balancers, ENIs, EIPs) before destroying infrastructure:
+
 ```bash
-terraform destroy
+./destroy.sh
 ```

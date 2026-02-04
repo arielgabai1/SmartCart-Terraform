@@ -35,7 +35,7 @@ resource "aws_subnet" "public" {
   # Tags for AWS Load Balancer Controller
   tags = {
     "kubernetes.io/role/elb"                        = "1"
-    "kubernetes.io/cluster/${var.project_name}-eks" = "shared"
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
   }
 }
 
@@ -49,7 +49,7 @@ resource "aws_subnet" "private" {
   # Tags for internal load balancers
   tags = {
     "kubernetes.io/role/internal-elb"               = "1"
-    "kubernetes.io/cluster/${var.project_name}-eks" = "shared"
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
   }
 }
 

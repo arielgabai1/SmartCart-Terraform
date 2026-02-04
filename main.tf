@@ -7,6 +7,7 @@ locals {
 module "network" {
   source       = "./modules/network"
   project_name = var.project_name
+  cluster_name = local.cluster_name
   vpc_cidr     = var.vpc_cidr
   az_count     = var.az_count
 }
@@ -23,5 +24,6 @@ module "compute" {
   max_nodes          = var.max_nodes
   admin_user_arn     = var.admin_user_arn
   cicd_role_arn      = var.cicd_role_arn
-  region             = var.aws_region
+  region                 = var.aws_region
+  secrets_manager_prefix = var.secrets_manager_prefix
 }

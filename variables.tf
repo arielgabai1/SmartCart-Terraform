@@ -45,3 +45,16 @@ variable "cicd_role_arn" {
   type    = string
 }
 
+# GitOps
+variable "gitops_repo_url" {
+  type = string
+}
+
+variable "gitops_username" {
+  type = string
+}
+
+variable "secrets_manager_prefix" {
+  type = string
+}
+

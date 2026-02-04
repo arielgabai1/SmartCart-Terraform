@@ -12,7 +12,7 @@ resource "aws_iam_policy" "eso" {
           "secretsmanager:GetSecretValue",
           "secretsmanager:DescribeSecret"
         ]
-        Resource = "arn:aws:secretsmanager:${var.region}:*:secret:smartcart/*"
+        Resource = "arn:aws:secretsmanager:${var.region}:*:secret:${var.secrets_manager_prefix}*"
       }
     ]
   })

@@ -38,3 +38,7 @@ variable "cicd_role_arn" {
 variable "region" {
   type = string
 }
+
+variable "secrets_manager_prefix" {
+  type = string
+}
