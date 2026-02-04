@@ -85,6 +85,15 @@ resource "time_sleep" "wait_for_secret_sync" {
   create_duration = "30s"
 }
 
+# Read secrets from AWS Secrets Manager
+data "aws_secretsmanager_secret_version" "smartcart" {
+  secret_id = "smartcart/secrets"
+}
+
+locals {
+  secrets = jsondecode(data.aws_secretsmanager_secret_version.smartcart.secret_string)
+}
+
 # ArgoCD
 resource "helm_release" "argocd" {
   name             = "argocd"
@@ -94,6 +103,11 @@ resource "helm_release" "argocd" {
   create_namespace = true
   wait             = true
   timeout          = 300
+
+  set_sensitive {
+    name  = "configs.secret.argocdServerAdminPassword"
+    value = local.secrets["argocd-admin-password"]
+  }
 
   depends_on = [module.compute]
 }
