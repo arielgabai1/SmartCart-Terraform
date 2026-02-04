@@ -104,14 +104,12 @@ resource "helm_release" "argocd" {
   wait             = true
   timeout          = 300
 
-  set_sensitive {
-    name  = "configs.secret.argocdServerAdminPassword"
-    value = local.secrets["argocd-admin-password"]
-  }
-
   values = [
     yamlencode({
       configs = {
+        secret = {
+          argocdServerAdminPassword = local.secrets["argocd-admin-password"]
+        }
         cm = {
           "resource.customizations.health.elasticsearch.k8s.elastic.co_Elasticsearch" = <<-LUA
             hs = {}
