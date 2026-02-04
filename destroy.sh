@@ -130,6 +130,10 @@ for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vp
   fi
 done
 
+# Empty S3 frontend bucket (terraform can't destroy non-empty buckets)
+echo "Emptying S3 frontend bucket..."
+aws s3 rm "s3://smartcart-frontend" --recursive --region $REGION 2>/dev/null || true
+
 echo "Resource cleanup complete, running terraform destroy..."
 terraform destroy "$@"
 
