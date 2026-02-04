@@ -16,6 +16,9 @@ max_nodes      = "3"
 # REPLACE THIS with your own IAM User ARN to get admin access in the console
 admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
 
+# ArgoCD
+argocd_domain = "argocd.yourdomain.com"
+
 # GitOps
 gitops_repo_url        = "https://gitlab.com/youruser/your-gitops-repo.git"
 gitops_username        = "youruser"

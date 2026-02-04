@@ -97,6 +97,17 @@ resource "helm_release" "argocd" {
 
   values = [
     yamlencode({
+      server = {
+        insecure = true
+        ingress = {
+          enabled          = true
+          ingressClassName = "nginx"
+          hostname         = var.argocd_domain
+          annotations = {
+            "external-dns.alpha.kubernetes.io/cloudflare-proxied" = "true"
+          }
+        }
+      }
       configs = {
         cm = {
           "resource.customizations.health.elasticsearch.k8s.elastic.co_Elasticsearch" = <<-LUA

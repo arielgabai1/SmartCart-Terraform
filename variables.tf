@@ -45,6 +45,11 @@ variable "cicd_role_arn" {
   type    = string
 }
 
+# ArgoCD
+variable "argocd_domain" {
+  type = string
+}
+
 # GitOps
 variable "gitops_repo_url" {
   type = string
