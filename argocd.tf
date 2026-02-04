@@ -104,9 +104,8 @@ resource "helm_release" "argocd" {
   wait             = true
   timeout          = 300
 
-  set {
-    name  = "configs.secret.argocdServerAdminPassword"
-    value = local.secrets["argocd-admin-password"]
+  set = {
+    "configs.secret.argocdServerAdminPassword" = local.secrets["argocd-admin-password"]
   }
 
   values = [
