@@ -109,6 +109,26 @@ resource "helm_release" "argocd" {
     value = local.secrets["argocd-admin-password"]
   }
 
+  values = [
+    yamlencode({
+      configs = {
+        cm = {
+          "resource.customizations.health.elasticsearch.k8s.elastic.co_Elasticsearch" = <<-LUA
+            hs = {}
+            if obj.status ~= nil and (obj.status.health == "green" or obj.status.health == "yellow") then
+              hs.status = "Healthy"
+            elseif obj.status ~= nil and obj.status.health == "red" then
+              hs.status = "Degraded"
+            else
+              hs.status = "Progressing"
+            end
+            return hs
+          LUA
+        }
+      }
+    })
+  ]
+
   depends_on = [module.compute]
 }
 
