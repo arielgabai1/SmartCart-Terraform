@@ -46,11 +46,6 @@ resource "aws_iam_policy" "karpenter_controller" {
           "ec2:DeleteLaunchTemplate"
         ]
         Resource = "*"
-        Condition = {
-          StringEquals = {
-            "aws:RequestedRegion" = var.region
-          }
-        }
       },
       {
         Sid    = "PassRole"

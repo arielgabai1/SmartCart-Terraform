@@ -1,6 +1,10 @@
 # S3 bucket for static frontend files (encrypted by default, no versioning needed)
 resource "aws_s3_bucket" "frontend" {
   bucket = "${var.project_name}-frontend"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_s3_bucket_public_access_block" "frontend" {

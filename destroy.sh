@@ -8,7 +8,7 @@ VPC_ID=$(terraform output -raw vpc_id 2>/dev/null || terraform show -json 2>/dev
 
 if [ -z "$VPC_ID" ]; then
   echo "Warning: Could not determine VPC_ID, skipping resource cleanup"
-  terraform destroy "$@"
+  terraform destroy -target=module.compute -target=module.network "$@"
   exit 0
 fi
 
@@ -130,12 +130,8 @@ for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vp
   fi
 done
 
-# Empty S3 frontend bucket (terraform can't destroy non-empty buckets)
-echo "Emptying S3 frontend bucket..."
-aws s3 rm "s3://smartcart-frontend" --recursive --region $REGION 2>/dev/null || true
-
-echo "Resource cleanup complete, running terraform destroy..."
-terraform destroy "$@"
+echo "Resource cleanup complete, running terraform destroy (excluding CDN module)..."
+terraform destroy -target=module.compute -target=module.network "$@"
 
 # Delete orphaned EBS volumes after cluster is gone
 echo "Cleaning up orphaned EBS volumes..."
