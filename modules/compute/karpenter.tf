@@ -48,10 +48,14 @@ resource "aws_iam_policy" "karpenter_controller" {
         Resource = "*"
       },
       {
-        Sid    = "PassRole"
+        Sid    = "IAM"
         Effect = "Allow"
-        Action = "iam:PassRole"
-        Resource = aws_iam_role.karpenter_node.arn
+        Action = [
+          "iam:PassRole",
+          "iam:ListInstanceProfiles",
+          "iam:GetInstanceProfile"
+        ]
+        Resource = "*"
       },
       {
         Sid    = "EKS"
