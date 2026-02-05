@@ -98,7 +98,6 @@ resource "helm_release" "argocd" {
   values = [
     yamlencode({
       server = {
-        insecure = true
         ingress = {
           enabled          = true
           ingressClassName = "nginx"
@@ -109,6 +108,9 @@ resource "helm_release" "argocd" {
         }
       }
       configs = {
+        params = {
+          "server.insecure" = true
+        }
         cm = {
           "resource.customizations.health.elasticsearch.k8s.elastic.co_Elasticsearch" = <<-LUA
             hs = {}
