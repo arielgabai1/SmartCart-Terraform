@@ -15,5 +15,5 @@ output "argocd_password" {
 
 # Get the Kibana password for logging access
 output "kibana_password" {
-  value = "Portfolio % kubectl get secret -n logging logs-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d && echo"
+  value = "kubectl get secret -n logging logs-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d && echo"
 }
