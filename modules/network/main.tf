@@ -46,10 +46,10 @@ resource "aws_subnet" "private" {
   cidr_block        = local.private_subnet_cidrs[count.index]
   availability_zone = local.azs[count.index]
 
-  # Tags for internal load balancers
   tags = {
-    "kubernetes.io/role/internal-elb"               = "1"
+    "kubernetes.io/role/internal-elb"          = "1"
     "kubernetes.io/cluster/${var.cluster_name}" = "shared"
+    "karpenter.sh/discovery"                   = var.cluster_name
   }
 }
 
