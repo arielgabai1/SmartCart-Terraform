@@ -164,32 +164,35 @@ YAML
   depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
 }
 
-resource "kubectl_manifest" "argocd_apps" {
+resource "kubectl_manifest" "argocd_smartcart" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: smartcart-apps
+  name: smartcart
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
-    path: apps
+    path: smartcart
   destination:
     server: https://kubernetes.default.svc
-    namespace: argocd
+    namespace: smartcart
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     retry:
-      limit: 5
+      limit: 10
       backoff:
-        duration: 20s
+        duration: 30s
         factor: 2
-        maxDuration: 5m
+        maxDuration: 10m
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
 YAML
 
   depends_on = [kubectl_manifest.argocd_infrastructure]
