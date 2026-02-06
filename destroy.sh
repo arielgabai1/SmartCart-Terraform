@@ -8,7 +8,7 @@ VPC_ID=$(terraform output -raw vpc_id 2>/dev/null || terraform show -json 2>/dev
 
 if [ -z "$VPC_ID" ]; then
   echo "Warning: Could not determine VPC_ID, skipping resource cleanup"
-  terraform destroy -target=module.compute -target=module.network "$@"
+  terraform destroy -auto-approve -target=module.compute -target=module.network
   exit 0
 fi
 
@@ -130,8 +130,9 @@ for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vp
   fi
 done
 
-echo "Resource cleanup complete, running terraform destroy (excluding CDN)..."
-terraform destroy \
+# Phase 1: destroy K8s resources while cluster is still alive
+echo "Phase 1: Destroying K8s resources (cluster still up)..."
+terraform destroy -auto-approve \
   -target=kubectl_manifest.argocd_apps \
   -target=kubectl_manifest.argocd_infrastructure \
   -target=time_sleep.wait_for_secret_sync \
@@ -139,9 +140,13 @@ terraform destroy \
   -target=kubectl_manifest.cluster_secret_store \
   -target=helm_release.argocd \
   -target=helm_release.external_secrets \
+  || echo "Warning: some K8s resources failed to destroy, continuing..."
+
+# Phase 2: destroy cluster and network
+echo "Phase 2: Destroying cluster and network..."
+terraform destroy -auto-approve \
   -target=module.compute \
-  -target=module.network \
-  "$@"
+  -target=module.network
 
 # Delete orphaned EBS volumes after cluster is gone
 echo "Cleaning up orphaned EBS volumes..."
