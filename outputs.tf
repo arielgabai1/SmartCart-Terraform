@@ -16,3 +16,7 @@ output "argocd_password" {
 output "kibana_password" {
   value = "kubectl get secret -n logging logs-es-elastic-user -o jsonpath='{.data.elastic}' | base64 -d && echo"
 }
+
+output "s3_files_upload_command" {
+  value = "aws s3 sync SmartCart/frontend/static/ s3://smartcart-frontend/"
+}
