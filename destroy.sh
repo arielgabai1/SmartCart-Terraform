@@ -130,8 +130,18 @@ for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vp
   fi
 done
 
-echo "Resource cleanup complete, running terraform destroy (excluding CDN module)..."
-terraform destroy -target=module.compute -target=module.network "$@"
+echo "Resource cleanup complete, running terraform destroy (excluding CDN)..."
+terraform destroy \
+  -target=kubectl_manifest.argocd_apps \
+  -target=kubectl_manifest.argocd_infrastructure \
+  -target=time_sleep.wait_for_secret_sync \
+  -target=kubectl_manifest.argocd_repo_secret \
+  -target=kubectl_manifest.cluster_secret_store \
+  -target=helm_release.argocd \
+  -target=helm_release.external_secrets \
+  -target=module.compute \
+  -target=module.network \
+  "$@"
 
 # Delete orphaned EBS volumes after cluster is gone
 echo "Cleaning up orphaned EBS volumes..."
