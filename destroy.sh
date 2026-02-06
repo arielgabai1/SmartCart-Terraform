@@ -156,11 +156,9 @@ terraform destroy -auto-approve \
   -target=helm_release.external_secrets \
   || echo "Warning: some K8s resources failed to destroy, continuing..."
 
-# Phase 2: destroy cluster and network
-echo "Phase 2: Destroying cluster and network..."
-terraform destroy -auto-approve \
-  -target=module.compute \
-  -target=module.network
+# Phase 2: destroy everything remaining (cluster, network, CDN, DNS)
+echo "Phase 2: Destroying all remaining infrastructure..."
+terraform destroy -auto-approve
 
 # Delete orphaned EBS volumes after cluster is gone
 echo "Cleaning up orphaned EBS volumes..."
