@@ -130,6 +130,20 @@ for sg in $(aws ec2 describe-security-groups --region $REGION --filters "Name=vp
   fi
 done
 
+# Terminate Karpenter-provisioned EC2 instances (not managed by Terraform)
+echo "Terminating Karpenter nodes..."
+KARPENTER_INSTANCES=$(aws ec2 describe-instances --region $REGION --filters \
+  "Name=tag:karpenter.sh/nodepool,Values=*" \
+  "Name=tag:kubernetes.io/cluster/$CLUSTER_NAME,Values=owned" \
+  "Name=instance-state-name,Values=running,pending" \
+  --query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null || echo "")
+if [ -n "$KARPENTER_INSTANCES" ]; then
+  echo "  Terminating: $KARPENTER_INSTANCES"
+  aws ec2 terminate-instances --instance-ids $KARPENTER_INSTANCES --region $REGION || true
+  echo "  Waiting for termination..."
+  aws ec2 wait instance-terminated --instance-ids $KARPENTER_INSTANCES --region $REGION 2>/dev/null || sleep 30
+fi
+
 # Phase 1: destroy K8s resources while cluster is still alive
 echo "Phase 1: Destroying K8s resources (cluster still up)..."
 terraform destroy -auto-approve \
