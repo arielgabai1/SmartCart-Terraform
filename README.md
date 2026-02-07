@@ -4,41 +4,7 @@ Terraform configuration for deploying a production EKS cluster on AWS with CDN, 
 
 ## Architecture
 
-```
-                         Cloudflare DNS
-                              |
-                    +---------+---------+
-                    |                   |
-              frontend CNAME      ACM validation
-                    |
-              CloudFront CDN
-              /           \
-       S3 (static)    /api/* passthrough
-                          \
-                     K8s Ingress (origin.*)
-                           |
-                      VPC (10.0.0.0/16)
-                           |
-                    Internet Gateway
-                           |
-            +--------------+--------------+
-            |                             |
-     Public Subnet (AZ-1)     Public Subnet (AZ-N)
-            |
-       NAT Gateway
-            |
-            +-----------+-----------+
-            |                       |
-    Private Subnet (AZ-1)  Private Subnet (AZ-N)
-            |                       |
-        EKS Nodes               EKS Nodes
-            |
-    +-------+--------+--------+
-    |        |        |        |
-  ArgoCD    ESO    EBS CSI  Metrics
-                     |      Server
-              Secrets Manager
-```
+![Full Flow -- end-to-end system architecture](Diagrams/Full-Flow.png)
 
 ## Components
 
