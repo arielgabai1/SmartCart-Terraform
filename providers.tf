@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.0"
+  required_version = "~> 1.0"
 
   required_providers {
     aws = {
@@ -24,7 +24,6 @@ terraform {
     }
   }
 
-  # Remote state with locking
   backend "s3" {
     bucket         = "arielgabai-tf-state"
     key            = "smartcart/eks/terraform.tfstate"
@@ -34,10 +33,11 @@ terraform {
   }
 }
 
+# Infrastructure providers 
+
 provider "aws" {
   region = var.aws_region
 
-  # Applied to all resources
   default_tags {
     tags = {
       Project   = var.project_name
@@ -50,20 +50,14 @@ provider "aws" {
 provider "aws" {
   alias  = "us_east_1"
   region = "us-east-1"
-
-  default_tags {
-    tags = {
-      Project   = var.project_name
-      ManagedBy = "Terraform"
-    }
-  }
 }
 
 provider "cloudflare" {
   api_token = var.cloudflare_api_token
 }
 
-# Auth token for EKS cluster
+# Cluster providers 
+
 data "aws_eks_cluster_auth" "main" {
   name = module.compute.cluster_name
 }

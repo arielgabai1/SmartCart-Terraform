@@ -1,7 +1,5 @@
-# S3 bucket for static frontend files (encrypted by default, no versioning needed)
 resource "aws_s3_bucket" "frontend" {
-  bucket = "${var.project_name}-frontend"
-
+  bucket        = "${var.project_name}-frontend"
   force_destroy = true
 }
 
@@ -13,7 +11,6 @@ resource "aws_s3_bucket_public_access_block" "frontend" {
   restrict_public_buckets = true
 }
 
-# OAC for CloudFront -> S3 access
 resource "aws_cloudfront_origin_access_control" "frontend" {
   name                              = "${var.project_name}-frontend"
   origin_access_control_origin_type = "s3"
@@ -21,7 +18,6 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
   signing_protocol                  = "sigv4"
 }
 
-# Managed cache policies
 data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
 }
@@ -34,14 +30,12 @@ data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
   name = "Managed-AllViewerExceptHostHeader"
 }
 
-# CloudFront distribution
 resource "aws_cloudfront_distribution" "frontend" {
   enabled             = true
   default_root_object = "index.html"
   aliases             = [var.frontend_domain]
   price_class         = "PriceClass_100"
 
-  # S3 origin for static files
   origin {
     domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
     origin_id                = "s3"
@@ -62,7 +56,6 @@ resource "aws_cloudfront_distribution" "frontend" {
     }
   }
 
-  # Default: serve static files from S3
   default_cache_behavior {
     target_origin_id       = "s3"
     viewer_protocol_policy = "redirect-to-https"
@@ -72,7 +65,6 @@ resource "aws_cloudfront_distribution" "frontend" {
     compress               = true
   }
 
-  # /api/*: forward to K8s backend, no caching
   ordered_cache_behavior {
     path_pattern             = "/api/*"
     target_origin_id         = "api"
@@ -97,7 +89,6 @@ resource "aws_cloudfront_distribution" "frontend" {
   }
 }
 
-# Allow CloudFront OAC to read from S3
 resource "aws_s3_bucket_policy" "frontend" {
   bucket = aws_s3_bucket.frontend.id
 

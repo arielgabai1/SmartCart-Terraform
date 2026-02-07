@@ -1,4 +1,3 @@
-# Karpenter controller IRSA
 resource "aws_iam_role" "karpenter_controller" {
   name = "${var.cluster_name}-karpenter-controller"
 
@@ -12,8 +11,8 @@ resource "aws_iam_role" "karpenter_controller" {
       }
       Condition = {
         StringEquals = {
-          "${replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")}:aud" = "sts.amazonaws.com"
-          "${replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")}:sub" = "system:serviceaccount:kube-system:karpenter"
+          "${local.oidc_issuer}:aud" = "sts.amazonaws.com"
+          "${local.oidc_issuer}:sub" = "system:serviceaccount:kube-system:karpenter"
         }
       }
     }]
@@ -59,9 +58,9 @@ resource "aws_iam_policy" "karpenter_controller" {
         Resource = "*"
       },
       {
-        Sid    = "EKS"
-        Effect = "Allow"
-        Action = "eks:DescribeCluster"
+        Sid      = "EKS"
+        Effect   = "Allow"
+        Action   = "eks:DescribeCluster"
         Resource = aws_eks_cluster.main.arn
       },
       {
@@ -93,7 +92,6 @@ resource "aws_iam_role_policy_attachment" "karpenter_controller" {
   policy_arn = aws_iam_policy.karpenter_controller.arn
 }
 
-# Node role for Karpenter-provisioned instances
 resource "aws_iam_role" "karpenter_node" {
   name = "${var.cluster_name}-karpenter-node"
 
@@ -108,12 +106,9 @@ resource "aws_iam_role" "karpenter_node" {
 }
 
 locals {
-  karpenter_node_policies = [
-    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
-    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
-    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+  karpenter_node_policies = concat(local.base_node_policies, [
     "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-  ]
+  ])
 }
 
 resource "aws_iam_role_policy_attachment" "karpenter_node" {
@@ -127,14 +122,12 @@ resource "aws_iam_instance_profile" "karpenter_node" {
   role = aws_iam_role.karpenter_node.name
 }
 
-# EKS access entry for Karpenter nodes
 resource "aws_eks_access_entry" "karpenter_node" {
   cluster_name  = aws_eks_cluster.main.name
   principal_arn = aws_iam_role.karpenter_node.arn
   type          = "EC2_LINUX"
 }
 
-# SQS queue for spot interruption handling
 resource "aws_sqs_queue" "karpenter" {
   name                      = "${var.cluster_name}-karpenter"
   message_retention_seconds = 300
@@ -155,33 +148,27 @@ resource "aws_sqs_queue_policy" "karpenter" {
   })
 }
 
-# EventBridge rules for spot interruption + instance state changes
-resource "aws_cloudwatch_event_rule" "karpenter_spot" {
-  name = "${var.cluster_name}-karpenter-spot"
+locals {
+  karpenter_events = {
+    spot  = "EC2 Spot Instance Interruption Warning"
+    state = "EC2 Instance State-change Notification"
+  }
+}
+
+resource "aws_cloudwatch_event_rule" "karpenter" {
+  for_each = local.karpenter_events
+  name     = "${var.cluster_name}-karpenter-${each.key}"
 
   event_pattern = jsonencode({
     source      = ["aws.ec2"]
-    detail-type = ["EC2 Spot Instance Interruption Warning"]
+    detail-type = [each.value]
   })
 }
 
-resource "aws_cloudwatch_event_target" "karpenter_spot" {
-  rule = aws_cloudwatch_event_rule.karpenter_spot.name
-  arn  = aws_sqs_queue.karpenter.arn
-}
-
-resource "aws_cloudwatch_event_rule" "karpenter_state" {
-  name = "${var.cluster_name}-karpenter-state"
-
-  event_pattern = jsonencode({
-    source      = ["aws.ec2"]
-    detail-type = ["EC2 Instance State-change Notification"]
-  })
-}
-
-resource "aws_cloudwatch_event_target" "karpenter_state" {
-  rule = aws_cloudwatch_event_rule.karpenter_state.name
-  arn  = aws_sqs_queue.karpenter.arn
+resource "aws_cloudwatch_event_target" "karpenter" {
+  for_each = local.karpenter_events
+  rule     = aws_cloudwatch_event_rule.karpenter[each.key].name
+  arn      = aws_sqs_queue.karpenter.arn
 }
 
 # Tag cluster security group for Karpenter discovery

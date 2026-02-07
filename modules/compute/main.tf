@@ -1,4 +1,3 @@
-# IAM role for EKS control plane
 resource "aws_iam_role" "eks_cluster" {
   name = "${var.cluster_name}-cluster-role"
 
@@ -17,7 +16,6 @@ resource "aws_iam_role_policy_attachment" "eks_cluster_policy" {
   role       = aws_iam_role.eks_cluster.name
 }
 
-# IAM role for worker nodes
 resource "aws_iam_role" "eks_nodes" {
   name = "${var.cluster_name}-node-role"
 
@@ -31,9 +29,9 @@ resource "aws_iam_role" "eks_nodes" {
   })
 }
 
-# Required policies: Node Ops, CNI Networking, ECR Pull
 locals {
-  node_policies = [
+  oidc_issuer = replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")
+  base_node_policies = [
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
     "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
     "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
@@ -41,12 +39,11 @@ locals {
 }
 
 resource "aws_iam_role_policy_attachment" "eks_nodes" {
-  for_each   = toset(local.node_policies)
+  for_each   = toset(local.base_node_policies)
   policy_arn = each.value
   role       = aws_iam_role.eks_nodes.name
 }
 
-# EKS cluster
 resource "aws_eks_cluster" "main" {
   name     = var.cluster_name
   version  = var.cluster_version
@@ -54,8 +51,8 @@ resource "aws_eks_cluster" "main" {
 
   vpc_config {
     subnet_ids              = var.private_subnet_ids
-    endpoint_private_access = true # API accessible within VPC
-    endpoint_public_access  = true # API accessible for kubectl
+    endpoint_private_access = true
+    endpoint_public_access  = true
   }
 
   access_config {
@@ -65,7 +62,6 @@ resource "aws_eks_cluster" "main" {
   depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]
 }
 
-# OIDC provider - enables IAM roles for service accounts (IRSA)
 data "tls_certificate" "eks" {
   url = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
@@ -76,7 +72,6 @@ resource "aws_iam_openid_connect_provider" "eks" {
   url             = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
 
-# Admin access via EKS access API
 resource "aws_eks_access_entry" "admin" {
   cluster_name  = aws_eks_cluster.main.name
   principal_arn = var.admin_user_arn
@@ -92,7 +87,6 @@ resource "aws_eks_access_policy_association" "admin" {
   }
 }
 
-# CI/CD server access
 resource "aws_eks_access_entry" "cicd" {
   count         = var.cicd_role_arn != "" ? 1 : 0
   cluster_name  = aws_eks_cluster.main.name
@@ -110,7 +104,6 @@ resource "aws_eks_access_policy_association" "cicd" {
   }
 }
 
-# Managed node group
 resource "aws_eks_node_group" "main" {
   cluster_name    = aws_eks_cluster.main.name
   node_group_name = "${var.cluster_name}-nodes"
@@ -124,7 +117,6 @@ resource "aws_eks_node_group" "main" {
     max_size     = var.max_nodes
   }
 
-  # Rolling update: max 1 node unavailable
   update_config {
     max_unavailable = 1
   }
@@ -132,7 +124,6 @@ resource "aws_eks_node_group" "main" {
   depends_on = [aws_iam_role_policy_attachment.eks_nodes]
 }
 
-# IAM role for EBS CSI Driver using IRSA (IAM Roles for Service Accounts)
 resource "aws_iam_role" "ebs_csi_driver" {
   name = "${var.cluster_name}-ebs-csi-driver-role"
 
@@ -146,8 +137,8 @@ resource "aws_iam_role" "ebs_csi_driver" {
       }
       Condition = {
         StringEquals = {
-          "${replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")}:aud" = "sts.amazonaws.com"
-          "${replace(aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")}:sub" = "system:serviceaccount:kube-system:ebs-csi-controller-sa"
+          "${local.oidc_issuer}:aud" = "sts.amazonaws.com"
+          "${local.oidc_issuer}:sub" = "system:serviceaccount:kube-system:ebs-csi-controller-sa"
         }
       }
     }]
@@ -159,23 +150,23 @@ resource "aws_iam_role_policy_attachment" "ebs_csi_driver" {
   role       = aws_iam_role.ebs_csi_driver.name
 }
 
-# EBS CSI Driver EKS add-on
 resource "aws_eks_addon" "ebs_csi_driver" {
   cluster_name             = aws_eks_cluster.main.name
   addon_name               = "aws-ebs-csi-driver"
+  addon_version            = "v1.55.0-eksbuild.2"
   service_account_role_arn = aws_iam_role.ebs_csi_driver.arn
 
-  # Preserve add-on if manually modified (optional, but good practice)
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "PRESERVE"
 
   depends_on = [aws_eks_node_group.main]
 }
 
-# Metrics Server add-on (required for HPA)
+# Required for HPA
 resource "aws_eks_addon" "metrics_server" {
-  cluster_name = aws_eks_cluster.main.name
-  addon_name   = "metrics-server"
+  cluster_name  = aws_eks_cluster.main.name
+  addon_name    = "metrics-server"
+  addon_version = "v0.8.1-eksbuild.1"
 
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "PRESERVE"

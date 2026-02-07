@@ -1,4 +1,3 @@
-# Discover AZs in current region
 data "aws_availability_zones" "available" {
   state = "available"
   filter {
@@ -7,7 +6,6 @@ data "aws_availability_zones" "available" {
   }
 }
 
-# Calculate subnet CIDRs from VPC CIDR
 locals {
   azs                  = slice(data.aws_availability_zones.available.names, 0, var.az_count)
   public_subnet_cidrs  = [for i in range(var.az_count) : cidrsubnet(var.vpc_cidr, 8, i)]
@@ -24,7 +22,6 @@ resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 }
 
-# Public subnets - For internet-facing ALBs
 resource "aws_subnet" "public" {
   count                   = var.az_count
   vpc_id                  = aws_vpc.main.id
@@ -34,12 +31,11 @@ resource "aws_subnet" "public" {
 
   # Tags for AWS Load Balancer Controller
   tags = {
-    "kubernetes.io/role/elb"                        = "1"
+    "kubernetes.io/role/elb"                    = "1"
     "kubernetes.io/cluster/${var.cluster_name}" = "shared"
   }
 }
 
-# Private subnets - For Nodes
 resource "aws_subnet" "private" {
   count             = var.az_count
   vpc_id            = aws_vpc.main.id
@@ -47,16 +43,14 @@ resource "aws_subnet" "private" {
   availability_zone = local.azs[count.index]
 
   tags = {
-    "kubernetes.io/role/internal-elb"          = "1"
+    "kubernetes.io/role/internal-elb"           = "1"
     "kubernetes.io/cluster/${var.cluster_name}" = "shared"
-    "karpenter.sh/discovery"                   = var.cluster_name
+    "karpenter.sh/discovery"                    = var.cluster_name
   }
 }
 
-# NAT gateway
 resource "aws_eip" "nat" {
   domain     = "vpc"
-  depends_on = [aws_internet_gateway.main]
 }
 
 resource "aws_nat_gateway" "main" {
@@ -65,7 +59,6 @@ resource "aws_nat_gateway" "main" {
   depends_on    = [aws_internet_gateway.main]
 }
 
-# Public route table - traffic to internet gateway
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
   route {
@@ -74,7 +67,6 @@ resource "aws_route_table" "public" {
   }
 }
 
-# Private route table - traffic to NAT gateway
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
   route {

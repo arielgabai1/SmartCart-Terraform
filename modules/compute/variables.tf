@@ -31,11 +31,6 @@ variable "admin_user_arn" {
 }
 
 variable "cicd_role_arn" {
-  type    = string
-  default = ""
-}
-
-variable "region" {
   type = string
 }
 

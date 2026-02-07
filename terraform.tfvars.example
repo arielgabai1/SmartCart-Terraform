@@ -4,17 +4,18 @@ aws_region   = "your_aws_region"
 
 # Network Configuration
 vpc_cidr = "10.0.0.0/16"
-az_count = X
+az_count = 2
 
 # EKS Cluster Configuration
-eks_version    = "1.35"
-instance_type  = "desired_instance_type"
-desired_nodes  = "2"
-min_nodes      = "1"
-max_nodes      = "3"
+eks_version   = "1.35"
+instance_type = "desired_instance_type"
+desired_nodes = 2
+min_nodes     = 1
+max_nodes     = 3
 
 # REPLACE THIS with your own IAM User ARN to get admin access in the console
 admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
+cicd_role_arn  = "arn:aws:iam::123456789012:role/YourCICDRole"
 
 # ArgoCD
 argocd_domain = "argocd.yourdomain.com"
@@ -29,5 +30,5 @@ frontend_domain   = "smartcart.yourdomain.com"
 api_origin_domain = "origin.yourdomain.com"
 
 # Cloudflare (put in secret.tfvars, not here)
-cloudflare_api_token = "your-cloudflare-api-token"
-cloudflare_zone_id   = "your-cloudflare-zone-id"
+# cloudflare_api_token = "your-cloudflare-api-token"
+# cloudflare_zone_id   = "your-cloudflare-zone-id"
