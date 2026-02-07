@@ -6,6 +6,10 @@ Terraform configuration for deploying a production EKS cluster on AWS with CDN, 
 
 ![Full Flow -- end-to-end system architecture](Diagrams/Full-Flow.png)
 
+### AWS Infrastructure
+
+![AWS Infrastructure](Diagrams/AWS.png)
+
 ## Components
 
 - **EKS cluster** with managed node group and Karpenter-ready IAM (roles, instance profile, SQS queue, EventBridge rules)
