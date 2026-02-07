@@ -11,5 +11,5 @@ output "kibana_password" {
 }
 
 output "s3_files_upload_command" {
-  value = "aws s3 sync SmartCart/frontend/static/ s3://${module.cdn.s3_bucket_name}/"
+  value = "aws s3 sync SmartCart/static/ s3://${module.cdn.s3_bucket_name}/"
 }
