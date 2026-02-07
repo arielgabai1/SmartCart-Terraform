@@ -74,7 +74,7 @@ spec:
         property: gitlab_token
 YAML
 
-  depends_on = [kubectl_manifest.cluster_secret_store, helm_release.argocd]
+  depends_on = [helm_release.external_secrets, kubectl_manifest.cluster_secret_store, helm_release.argocd]
 }
 
 resource "time_sleep" "wait_for_secret_sync" {
