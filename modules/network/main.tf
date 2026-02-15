@@ -6,6 +6,8 @@ data "aws_availability_zones" "available" {
   }
 }
 
+data "aws_region" "current" {}
+
 locals {
   azs                  = slice(data.aws_availability_zones.available.names, 0, var.az_count)
   public_subnet_cidrs  = [for i in range(var.az_count) : cidrsubnet(var.vpc_cidr, 8, i)]
@@ -57,6 +59,12 @@ resource "aws_nat_gateway" "main" {
   allocation_id = aws_eip.nat.id
   subnet_id     = aws_subnet.public[0].id
   depends_on    = [aws_internet_gateway.main]
+}
+
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id          = aws_vpc.main.id
+  service_name    = "com.amazonaws.${data.aws_region.current.name}.s3"
+  route_table_ids = [aws_route_table.private.id]
 }
 
 resource "aws_route_table" "public" {
