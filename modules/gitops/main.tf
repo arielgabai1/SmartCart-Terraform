@@ -43,6 +43,23 @@ YAML
   depends_on = [helm_release.external_secrets]
 }
 
+# Cluster storage primitive — depends on the EBS CSI driver addon installed by the EKS module
+resource "kubectl_manifest" "storage_class" {
+  yaml_body = <<YAML
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ebs-sc
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+YAML
+}
+
 resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
@@ -60,9 +77,9 @@ resource "helm_release" "argocd" {
           enabled          = true
           ingressClassName = "nginx"
           hostname         = var.argocd_domain
+          tls              = false # flip to true for presentation (Let's Encrypt has rate limits)
           annotations = {
-            # Proxy through Cloudflare so the ArgoCD UI gets DDoS protection
-            "external-dns.alpha.kubernetes.io/cloudflare-proxied" = "true"
+            "cert-manager.io/cluster-issuer" = "letsencrypt"
           }
         }
       }
@@ -133,7 +150,7 @@ resource "time_sleep" "wait_for_secret_sync" {
   create_duration = "60s"
 }
 
-# Infra apps: nginx ingress, cert-manager, external-dns, Karpenter, monitoring
+# Root app-of-apps: syncs infra/ recursively, deploying both child Application CRs and raw manifests
 resource "kubectl_manifest" "argocd_app_infrastructure" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
@@ -146,7 +163,9 @@ spec:
   source:
     repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
-    path: infra-apps
+    path: infra
+    directory:
+      recurse: true
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
@@ -160,6 +179,10 @@ spec:
         duration: 20s
         factor: 2
         maxDuration: 5m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
 YAML
 
   depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
