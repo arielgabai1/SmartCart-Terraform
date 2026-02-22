@@ -43,7 +43,6 @@ YAML
   depends_on = [helm_release.external_secrets]
 }
 
-# Cluster storage primitive — depends on the EBS CSI driver addon installed by the EKS module
 resource "kubectl_manifest" "storage_class" {
   yaml_body = <<YAML
 apiVersion: storage.k8s.io/v1
@@ -150,7 +149,7 @@ resource "time_sleep" "wait_for_secret_sync" {
   create_duration = "60s"
 }
 
-# Root app-of-apps: syncs infra/ recursively, deploying both child Application CRs and raw manifests
+# Root app-of-apps: syncs infra/apps/ which contains only ArgoCD Application CRs
 resource "kubectl_manifest" "argocd_app_infrastructure" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
@@ -163,11 +162,10 @@ spec:
   source:
     repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
-    path: infra
-    directory:
-      recurse: true
+    path: infra/apps
   destination:
     server: https://kubernetes.default.svc
+    namespace: argocd
   syncPolicy:
     automated:
       prune: true
@@ -178,9 +176,6 @@ spec:
         duration: 20s
         factor: 2
         maxDuration: 5m
-    syncOptions:
-      - CreateNamespace=true
-      - SkipDryRunOnMissingResource=true
 YAML
 
   depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
