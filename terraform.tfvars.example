@@ -29,6 +29,6 @@ secrets_manager_prefix = "smartcart/secrets"
 frontend_domain   = "smartcart.yourdomain.com"
 api_origin_domain = "origin.yourdomain.com"
 
-# Cloudflare (put in secret.tfvars, not here)
+# Cloudflare 
 # cloudflare_api_token = "your-cloudflare-api-token"
 # cloudflare_zone_id   = "your-cloudflare-zone-id"

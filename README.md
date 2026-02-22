@@ -50,8 +50,8 @@ cp terraform.tfvars.example terraform.tfvars
 # Put cloudflare_api_token and cloudflare_zone_id in secret.tfvars
 
 terraform init
-terraform plan -out=tfplan -var-file=secret.tfvars
-terraform apply tfplan
+terraform plan 
+terraform apply 
 
 # Configure kubectl (printed as output)
 aws eks update-kubeconfig --region <region> --name <project>-eks
@@ -62,7 +62,7 @@ kubectl get applications -n argocd
 
 ## Configuration
 
-See `terraform.tfvars.example` for a full template. Sensitive values (`cloudflare_api_token`, `cloudflare_zone_id`) go in `secret.tfvars`.
+See `terraform.tfvars.example` for a full template.
 
 | Group      | Variable                 | Description                                  |
 |------------|--------------------------|----------------------------------------------|
