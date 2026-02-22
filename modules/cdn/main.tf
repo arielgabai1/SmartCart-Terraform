@@ -88,7 +88,7 @@ resource "aws_cloudfront_distribution" "frontend" {
   default_root_object = "index.html"
   aliases             = [var.frontend_domain]
   # PriceClass_100 = US/EU only; cheapest option that covers the target audience
-  price_class         = "PriceClass_100"
+  price_class = "PriceClass_100"
 
   origin {
     domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
@@ -101,8 +101,8 @@ resource "aws_cloudfront_distribution" "frontend" {
     origin_id   = "api"
 
     custom_origin_config {
-      http_port              = 80
-      https_port             = 443
+      http_port  = 80
+      https_port = 443
       # http-only because the K8s ingress listens on port 80 inside the VPC; TLS terminates at CloudFront
       origin_protocol_policy = "http-only"
       origin_ssl_protocols   = ["TLSv1.2"]
