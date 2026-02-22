@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REGION=$(aws configure get region 2>/dev/null || echo "ap-south-1")
-CLUSTER_NAME=$(terraform show -json 2>/dev/null | jq -r '
+CLUSTER_NAME=$(terraform -chdir=envs/prod show -json 2>/dev/null | jq -r '
   .values.root_module.child_modules[]
   | select(.address=="module.eks")
   | .resources[]
@@ -15,7 +15,7 @@ VPC_ID=$(aws ec2 describe-vpcs --region "$REGION" \
 
 if [ -z "$VPC_ID" ] || [ "$VPC_ID" = "None" ]; then
   echo "Warning: Could not determine VPC_ID, skipping resource cleanup"
-  terraform destroy -auto-approve
+  terraform -chdir=envs/prod destroy -auto-approve
   exit 0
 fi
 
@@ -165,7 +165,7 @@ fi
 
 # Phase 1: destroy K8s resources while cluster is still alive
 echo "Phase 1: Destroying K8s resources (cluster still up)..."
-terraform destroy -auto-approve \
+terraform -chdir=envs/prod destroy -auto-approve \
   -target=module.gitops.kubectl_manifest.argocd_app_smartcart \
   -target=module.gitops.kubectl_manifest.argocd_app_infrastructure \
   -target=module.gitops.time_sleep.wait_for_secret_sync \
@@ -178,7 +178,7 @@ terraform destroy -auto-approve \
 
 # Phase 2: destroy everything remaining (cluster, network, CDN, DNS)
 echo "Phase 2: Destroying all remaining infrastructure..."
-terraform destroy -auto-approve
+terraform -chdir=envs/prod destroy -auto-approve
 
 # Delete orphaned EBS volumes (cluster-tagged + CSI-created)
 echo "Cleaning up orphaned EBS volumes..."
