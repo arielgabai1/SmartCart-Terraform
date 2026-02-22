@@ -180,7 +180,6 @@ spec:
         maxDuration: 5m
     syncOptions:
       - CreateNamespace=true
-      - ServerSideApply=true
       - SkipDryRunOnMissingResource=true
 YAML
 
