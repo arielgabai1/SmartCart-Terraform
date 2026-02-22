@@ -166,11 +166,12 @@ fi
 # Phase 1: destroy K8s resources while cluster is still alive
 echo "Phase 1: Destroying K8s resources (cluster still up)..."
 terraform destroy -auto-approve \
-  -target='module.gitops.kubectl_manifest.argocd_app["smartcart"]' \
-  -target='module.gitops.kubectl_manifest.argocd_app["infrastructure"]' \
+  -target=module.gitops.kubectl_manifest.argocd_app_smartcart \
+  -target=module.gitops.kubectl_manifest.argocd_app_infrastructure \
   -target=module.gitops.time_sleep.wait_for_secret_sync \
   -target=module.gitops.kubectl_manifest.argocd_repo_secret \
   -target=module.gitops.kubectl_manifest.cluster_secret_store \
+  -target=module.gitops.kubectl_manifest.storage_class \
   -target=module.gitops.helm_release.argocd \
   -target=module.gitops.helm_release.external_secrets \
   || echo "Warning: some K8s resources failed to destroy, continuing..."
