@@ -26,7 +26,7 @@ locals {
     }
     vpc-cni = {
       name     = "vpc-cni"
-      version  = null
+      version  = "v1.21.1-eksbuild.1"
       role_arn = null
       config   = jsonencode({ enableNetworkPolicy = "true" })
     }
