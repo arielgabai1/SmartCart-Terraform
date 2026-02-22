@@ -25,7 +25,7 @@ Terraform configuration for deploying a production EKS cluster on AWS with CDN, 
 
 - Terraform >= 1.0
 - AWS CLI configured with appropriate permissions
-- S3 bucket + DynamoDB table for remote state backend
+- S3 bucket for remote state backend (native S3 locking via `use_lockfile`)
 - AWS Secrets Manager secret containing GitOps repo credentials (e.g. `gitlab_token`)
 - Cloudflare API token with DNS edit permissions + zone ID
 
@@ -42,22 +42,33 @@ Terraform configuration for deploying a production EKS cluster on AWS with CDN, 
 ## Usage
 
 ```bash
-cd SmartCart-Terraform
+cd SmartCart-Terraform/envs/prod
 
 # Copy and edit configuration
-cp terraform.tfvars.example terraform.tfvars
+cp ../../terraform.tfvars.example terraform.tfvars
 # Edit terraform.tfvars with your values
-# Put cloudflare_api_token and cloudflare_zone_id in secret.tfvars
 
 terraform init
-terraform plan 
-terraform apply 
+terraform plan
+terraform apply
 
 # Configure kubectl (printed as output)
 aws eks update-kubeconfig --region <region> --name <project>-eks
 
 # Verify ArgoCD applications
 kubectl get applications -n argocd
+```
+
+### Adding a New Environment
+
+```bash
+cp -r envs/prod envs/dev
+```
+
+Edit `envs/dev/terraform.tfvars` with environment-specific values (smaller instances, fewer nodes, different domains). Edit `envs/dev/providers.tf` backend key to use a separate state file (e.g. `smartcart/dev/terraform.tfstate`).
+
+```bash
+cd envs/dev && terraform init && terraform apply
 ```
 
 ## Configuration
@@ -89,22 +100,23 @@ See `terraform.tfvars.example` for a full template.
 ## Project Structure
 
 ```
-├── main.tf                       # Module composition, locals
-├── argocd.tf                     # ArgoCD Helm release, repo secret, Application CRs
-├── eso.tf                        # External Secrets Operator Helm release, ClusterSecretStore
-├── cdn.tf                        # ACM certificate, Cloudflare DNS records
-├── variables.tf                  # Input variables
-├── outputs.tf                    # Outputs (kubectl config, passwords, S3 upload)
-├── providers.tf                  # Provider config + S3 backend
-├── destroy.sh                    # Pre-destroy cleanup script
-├── terraform.tfvars.example      # Example variable values
-└── modules/
-    ├── network/                  # VPC, subnets, NAT gateway, route tables
-    ├── compute/                  # EKS cluster, node group, IRSA, EBS CSI, Metrics Server
-    │   ├── main.tf               #   Cluster, node group, IAM, addons
-    │   ├── irsa.tf               #   ESO IRSA role
-    │   └── karpenter.tf          #   Karpenter IAM, SQS, EventBridge rules
-    └── cdn/                      # S3 bucket, CloudFront distribution, OAC, bucket policy
+├── modules/
+│   ├── network/              # VPC, subnets, NAT gateway, route tables
+│   ├── eks/                  # EKS cluster, node group, IAM, OIDC, addons, ESO IRSA
+│   ├── karpenter/            # Karpenter IAM, SQS, EventBridge rules
+│   ├── cdn/                  # ACM cert, DNS, S3 bucket, CloudFront, OAC
+│   └── gitops/               # ESO + ArgoCD Helm releases, Applications
+├── envs/
+│   └── prod/
+│       ├── main.tf           # Module composition
+│       ├── variables.tf      # Input variables
+│       ├── outputs.tf        # Outputs (kubectl config, passwords, S3 upload)
+│       ├── providers.tf      # Provider config + S3 backend
+│       └── terraform.tfvars  # Production values
+├── terraform.tfvars.example  # Example variable values
+├── destroy.sh                # Pre-destroy cleanup script
+├── Diagrams/                 # Architecture diagrams
+└── README.md
 ```
 
 ## Outputs
@@ -118,10 +130,11 @@ See `terraform.tfvars.example` for a full template.
 
 ## Cleanup
 
-Run the destroy script to safely tear down all resources:
+Run the destroy script from the environment directory:
 
 ```bash
-./destroy.sh
+cd envs/prod
+../../destroy.sh
 ```
 
 The script runs in phases:

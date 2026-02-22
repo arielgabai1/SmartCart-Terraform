@@ -4,7 +4,7 @@ set -euo pipefail
 REGION=$(aws configure get region 2>/dev/null || echo "ap-south-1")
 CLUSTER_NAME=$(terraform show -json 2>/dev/null | jq -r '
   .values.root_module.child_modules[]
-  | select(.address=="module.compute")
+  | select(.address=="module.eks")
   | .resources[]
   | select(.type=="aws_eks_cluster")
   | .values.name' 2>/dev/null || echo "smartcart-eks")
@@ -166,13 +166,13 @@ fi
 # Phase 1: destroy K8s resources while cluster is still alive
 echo "Phase 1: Destroying K8s resources (cluster still up)..."
 terraform destroy -auto-approve \
-  -target=kubectl_manifest.argocd_smartcart \
-  -target=kubectl_manifest.argocd_infrastructure \
-  -target=time_sleep.wait_for_secret_sync \
-  -target=kubectl_manifest.argocd_repo_secret \
-  -target=kubectl_manifest.cluster_secret_store \
-  -target=helm_release.argocd \
-  -target=helm_release.external_secrets \
+  -target='module.gitops.kubectl_manifest.argocd_app["smartcart"]' \
+  -target='module.gitops.kubectl_manifest.argocd_app["infrastructure"]' \
+  -target=module.gitops.time_sleep.wait_for_secret_sync \
+  -target=module.gitops.kubectl_manifest.argocd_repo_secret \
+  -target=module.gitops.kubectl_manifest.cluster_secret_store \
+  -target=module.gitops.helm_release.argocd \
+  -target=module.gitops.helm_release.external_secrets \
   || echo "Warning: some K8s resources failed to destroy, continuing..."
 
 # Phase 2: destroy everything remaining (cluster, network, CDN, DNS)

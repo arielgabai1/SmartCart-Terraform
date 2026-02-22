@@ -1,3 +1,48 @@
+resource "helm_release" "external_secrets" {
+  name             = "external-secrets"
+  repository       = "https://charts.external-secrets.io"
+  chart            = "external-secrets"
+  version          = "1.3.2"
+  namespace        = "external-secrets"
+  create_namespace = true
+  wait             = true
+  timeout          = 300
+
+  values = [
+    yamlencode({
+      installCRDs = true
+      serviceAccount = {
+        annotations = {
+          # IRSA: lets the ESO pod assume the IAM role that can read Secrets Manager
+          "eks.amazonaws.com/role-arn" = var.eso_role_arn
+        }
+      }
+    })
+  ]
+}
+
+# Must exist before ArgoCD repo secret ExternalSecret can resolve
+resource "kubectl_manifest" "cluster_secret_store" {
+  yaml_body = <<YAML
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: aws-secrets-manager
+spec:
+  provider:
+    aws:
+      service: SecretsManager
+      region: ${var.aws_region}
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+YAML
+
+  depends_on = [helm_release.external_secrets]
+}
+
 resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
@@ -16,15 +61,19 @@ resource "helm_release" "argocd" {
           ingressClassName = "nginx"
           hostname         = var.argocd_domain
           annotations = {
+            # Proxy through Cloudflare so the ArgoCD UI gets DDoS protection
             "external-dns.alpha.kubernetes.io/cloudflare-proxied" = "true"
           }
         }
       }
       configs = {
         params = {
+          # TLS terminated at the ingress; running insecure avoids double-TLS inside the cluster
           "server.insecure" = true
         }
         cm = {
+          # ECK Elasticsearch doesn't expose a standard readiness signal ArgoCD understands,
+          # so this Lua script maps cluster health (green/yellow/red) to ArgoCD health states.
           "resource.customizations.health.elasticsearch.k8s.elastic.co_Elasticsearch" = <<-LUA
             hs = {}
             if obj.status ~= nil and (obj.status.health == "green" or obj.status.health == "yellow") then
@@ -40,10 +89,10 @@ resource "helm_release" "argocd" {
       }
     })
   ]
-
-  depends_on = [module.compute]
 }
 
+# ArgoCD expects repo creds as a labeled Secret; ExternalSecret pulls the token from Secrets Manager
+# so we never store credentials in Terraform state or the GitOps repo.
 resource "kubectl_manifest" "argocd_repo_secret" {
   yaml_body = <<YAML
 apiVersion: external-secrets.io/v1
@@ -77,12 +126,15 @@ YAML
   depends_on = [helm_release.external_secrets, kubectl_manifest.cluster_secret_store, helm_release.argocd]
 }
 
+# ESO needs up to ~60s to reconcile the ExternalSecret and create the repo Secret.
+# ArgoCD Application CRs must not be created before the repo Secret exists or the initial sync fails.
 resource "time_sleep" "wait_for_secret_sync" {
   depends_on      = [kubectl_manifest.argocd_repo_secret]
   create_duration = "60s"
 }
 
-resource "kubectl_manifest" "argocd_infrastructure" {
+# Infra apps: nginx ingress, cert-manager, external-dns, Karpenter, monitoring
+resource "kubectl_manifest" "argocd_app_infrastructure" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -113,7 +165,8 @@ YAML
   depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
 }
 
-resource "kubectl_manifest" "argocd_smartcart" {
+# SmartCart app: Helm chart with backend, MongoDB, ingress, external secrets
+resource "kubectl_manifest" "argocd_app_smartcart" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -144,5 +197,5 @@ spec:
       - SkipDryRunOnMissingResource=true
 YAML
 
-  depends_on = [kubectl_manifest.argocd_infrastructure]
+  depends_on = [helm_release.argocd, time_sleep.wait_for_secret_sync]
 }

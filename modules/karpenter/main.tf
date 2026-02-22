@@ -1,18 +1,37 @@
+locals {
+  # SSM allows node bootstrap without a bastion; ECR read-only is sufficient since nodes pull, never push
+  node_policies = [
+    "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
+    "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
+    "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+    "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore",
+  ]
+
+  # Both event types are needed: spot gives 2-min warning, state-change catches on-demand terminations
+  karpenter_events = {
+    spot  = "EC2 Spot Instance Interruption Warning"
+    state = "EC2 Instance State-change Notification"
+  }
+}
+
+# Controller IAM
+
 resource "aws_iam_role" "karpenter_controller" {
   name = "${var.cluster_name}-karpenter-controller"
 
+  # IRSA: scoped to the karpenter service account so only the controller pod can assume this role
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Action = "sts:AssumeRoleWithWebIdentity"
       Effect = "Allow"
       Principal = {
-        Federated = aws_iam_openid_connect_provider.eks.arn
+        Federated = var.oidc_provider_arn
       }
       Condition = {
         StringEquals = {
-          "${local.oidc_issuer}:aud" = "sts.amazonaws.com"
-          "${local.oidc_issuer}:sub" = "system:serviceaccount:kube-system:karpenter"
+          "${var.oidc_issuer}:aud" = "sts.amazonaws.com"
+          "${var.oidc_issuer}:sub" = "system:serviceaccount:kube-system:karpenter"
         }
       }
     }]
@@ -43,17 +62,18 @@ resource "aws_iam_policy" "karpenter_controller" {
           "ec2:DescribeSpotPriceHistory",
           "ec2:RunInstances",
           "ec2:TerminateInstances",
-          "ec2:DeleteLaunchTemplate"
+          "ec2:DeleteLaunchTemplate",
         ]
         Resource = "*"
       },
       {
+        # PassRole lets Karpenter assign the node role to launched instances
         Sid    = "IAM"
         Effect = "Allow"
         Action = [
           "iam:PassRole",
           "iam:ListInstanceProfiles",
-          "iam:GetInstanceProfile"
+          "iam:GetInstanceProfile",
         ]
         Resource = "*"
       },
@@ -61,28 +81,30 @@ resource "aws_iam_policy" "karpenter_controller" {
         Sid      = "EKS"
         Effect   = "Allow"
         Action   = "eks:DescribeCluster"
-        Resource = aws_eks_cluster.main.arn
+        Resource = var.cluster_arn
       },
       {
+        # Pricing + SSM: used to select cheapest instance types and resolve latest EKS-optimized AMIs
         Sid    = "Pricing"
         Effect = "Allow"
         Action = [
           "pricing:GetProducts",
-          "ssm:GetParameter"
+          "ssm:GetParameter",
         ]
         Resource = "*"
       },
       {
+        # Scoped to this cluster's queue only
         Sid    = "SQS"
         Effect = "Allow"
         Action = [
           "sqs:DeleteMessage",
           "sqs:GetQueueUrl",
           "sqs:ReceiveMessage",
-          "sqs:GetQueueAttributes"
+          "sqs:GetQueueAttributes",
         ]
         Resource = aws_sqs_queue.karpenter.arn
-      }
+      },
     ]
   })
 }
@@ -91,6 +113,8 @@ resource "aws_iam_role_policy_attachment" "karpenter_controller" {
   role       = aws_iam_role.karpenter_controller.name
   policy_arn = aws_iam_policy.karpenter_controller.arn
 }
+
+# Node IAM
 
 resource "aws_iam_role" "karpenter_node" {
   name = "${var.cluster_name}-karpenter-node"
@@ -105,14 +129,8 @@ resource "aws_iam_role" "karpenter_node" {
   })
 }
 
-locals {
-  karpenter_node_policies = concat(local.base_node_policies, [
-    "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-  ])
-}
-
 resource "aws_iam_role_policy_attachment" "karpenter_node" {
-  for_each   = toset(local.karpenter_node_policies)
+  for_each   = toset(local.node_policies)
   policy_arn = each.value
   role       = aws_iam_role.karpenter_node.name
 }
@@ -122,12 +140,18 @@ resource "aws_iam_instance_profile" "karpenter_node" {
   role = aws_iam_role.karpenter_node.name
 }
 
+# EKS Access
+
+# EC2_LINUX type grants system:nodes group membership without a manual aws-auth entry
 resource "aws_eks_access_entry" "karpenter_node" {
-  cluster_name  = aws_eks_cluster.main.name
+  cluster_name  = var.cluster_name
   principal_arn = aws_iam_role.karpenter_node.arn
   type          = "EC2_LINUX"
 }
 
+# Interruption Handling
+
+# Short retention (5 min) is intentional - stale interruption notices are useless
 resource "aws_sqs_queue" "karpenter" {
   name                      = "${var.cluster_name}-karpenter"
   message_retention_seconds = 300
@@ -148,13 +172,6 @@ resource "aws_sqs_queue_policy" "karpenter" {
   })
 }
 
-locals {
-  karpenter_events = {
-    spot  = "EC2 Spot Instance Interruption Warning"
-    state = "EC2 Instance State-change Notification"
-  }
-}
-
 resource "aws_cloudwatch_event_rule" "karpenter" {
   for_each = local.karpenter_events
   name     = "${var.cluster_name}-karpenter-${each.key}"
@@ -171,9 +188,11 @@ resource "aws_cloudwatch_event_target" "karpenter" {
   arn      = aws_sqs_queue.karpenter.arn
 }
 
-# Tag cluster security group for Karpenter discovery
+# Discovery
+
+# Tag lets Karpenter find the cluster SG without hardcoding IDs in NodePool configs
 resource "aws_ec2_tag" "karpenter_cluster_sg" {
-  resource_id = aws_eks_cluster.main.vpc_config[0].cluster_security_group_id
+  resource_id = var.cluster_security_group_id
   key         = "karpenter.sh/discovery"
   value       = var.cluster_name
 }
