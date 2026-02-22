@@ -223,7 +223,7 @@ resource "aws_iam_policy" "eso" {
         "secretsmanager:GetSecretValue",
         "secretsmanager:DescribeSecret",
       ]
-      Resource = "arn:aws:secretsmanager:${data.aws_region.current.name}:*:secret:${var.secrets_manager_prefix}*"
+      Resource = "arn:aws:secretsmanager:${data.aws_region.current.id}:*:secret:${var.secrets_manager_prefix}*"
     }]
   })
 }

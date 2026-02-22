@@ -69,7 +69,7 @@ resource "aws_nat_gateway" "main" {
 # Gateway endpoint keeps S3 traffic off the NAT gateway, reducing cost and latency
 resource "aws_vpc_endpoint" "s3" {
   vpc_id          = aws_vpc.main.id
-  service_name    = "com.amazonaws.${data.aws_region.current.name}.s3"
+  service_name    = "com.amazonaws.${data.aws_region.current.id}.s3"
   route_table_ids = [aws_route_table.private.id]
 }
 
