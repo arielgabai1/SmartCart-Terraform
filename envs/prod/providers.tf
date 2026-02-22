@@ -25,11 +25,11 @@ terraform {
   }
 
   backend "s3" {
-    bucket         = "arielgabai-tf-state"
-    key            = "smartcart/eks/terraform.tfstate"
-    region         = "ap-south-1"
-    encrypt        = true
-    use_lockfile   = true # native S3 locking 
+    bucket       = "arielgabai-tf-state"
+    key          = "smartcart/eks/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true # native S3 locking 
   }
 }
 
