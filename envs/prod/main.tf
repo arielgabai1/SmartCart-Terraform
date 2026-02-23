@@ -59,4 +59,6 @@ module "gitops" {
   gitops_repo_url        = var.gitops_repo_url
   gitops_username        = var.gitops_username
   secrets_manager_prefix = var.secrets_manager_prefix
+
+  depends_on = [module.eks]
 }
