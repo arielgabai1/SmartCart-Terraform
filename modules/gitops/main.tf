@@ -149,7 +149,7 @@ resource "time_sleep" "wait_for_secret_sync" {
   create_duration = "60s"
 }
 
-# Root app-of-apps: syncs infra/apps/ which contains only ArgoCD Application CRs
+# Root app-of-apps: syncs infrastructure/apps/ which contains only ArgoCD Application CRs
 resource "kubectl_manifest" "argocd_app_infrastructure" {
   yaml_body = <<YAML
 apiVersion: argoproj.io/v1alpha1
@@ -162,7 +162,7 @@ spec:
   source:
     repoURL: ${var.gitops_repo_url}
     targetRevision: HEAD
-    path: infra/apps
+    path: infrastructure/apps
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
