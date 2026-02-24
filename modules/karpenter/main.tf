@@ -142,7 +142,7 @@ resource "aws_iam_instance_profile" "karpenter_node" {
 
 # EKS Access
 
-# EC2_LINUX type grants system:nodes group membership without a manual aws-auth entry
+# EC2_LINUX type grants system:nodes group membership automatically
 resource "aws_eks_access_entry" "karpenter_node" {
   cluster_name  = var.cluster_name
   principal_arn = aws_iam_role.karpenter_node.arn

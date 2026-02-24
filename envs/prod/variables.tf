@@ -48,7 +48,7 @@ variable "max_nodes" {
 
 variable "admin_user_arn" {
   type        = string
-  description = "IAM user ARN granted cluster-admin access via aws-auth"
+  description = "IAM user ARN granted cluster-admin via EKS access entry"
 }
 
 variable "cicd_role_arn" {

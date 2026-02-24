@@ -79,9 +79,8 @@ resource "aws_eks_cluster" "main" {
     endpoint_public_access  = true
   }
 
-  # API_AND_CONFIG_MAP allows both aws_eks_access_entry and legacy aws-auth ConfigMap
   access_config {
-    authentication_mode = "API_AND_CONFIG_MAP"
+    authentication_mode = "API"
   }
 
   depends_on = [aws_iam_role_policy_attachment.eks_cluster_policy]
