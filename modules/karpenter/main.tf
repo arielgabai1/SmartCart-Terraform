@@ -1,5 +1,4 @@
 locals {
-  # SSM allows node bootstrap without a bastion; ECR read-only is sufficient since nodes pull, never push
   node_policies = [
     "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
     "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy",
