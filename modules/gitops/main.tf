@@ -76,9 +76,10 @@ resource "helm_release" "argocd" {
           enabled          = true
           ingressClassName = "nginx"
           hostname         = var.argocd_domain
-          tls              = false # flip to true for presentation (Let's Encrypt has rate limits)
+          tls              = true
           annotations = {
-            "cert-manager.io/cluster-issuer" = "letsencrypt"
+            "cert-manager.io/cluster-issuer"    = "letsencrypt"
+            "nginx.org/redirect-to-https"       = "true"
           }
         }
       }

@@ -103,8 +103,8 @@ resource "aws_cloudfront_distribution" "frontend" {
     custom_origin_config {
       http_port  = 80
       https_port = 443
-      # http-only because the K8s ingress listens on port 80 inside the VPC; TLS terminates at CloudFront
-      origin_protocol_policy = "http-only"
+      # https-only because the K8s ingress terminates TLS with a Let's Encrypt certificate
+      origin_protocol_policy = "https-only"
       origin_ssl_protocols   = ["TLSv1.2"]
       origin_read_timeout    = 60
     }
