@@ -78,7 +78,6 @@ resource "helm_release" "argocd" {
           hostname         = var.argocd_domain
           tls              = true
           annotations = {
-            "cert-manager.io/cluster-issuer"    = "letsencrypt"
             "nginx.org/redirect-to-https"       = "true"
           }
         }
