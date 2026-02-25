@@ -2,7 +2,7 @@ resource "helm_release" "external_secrets" {
   name             = "external-secrets"
   repository       = "https://charts.external-secrets.io"
   chart            = "external-secrets"
-  version          = "1.3.2"
+  version          = var.eso_chart_version
   namespace        = "external-secrets"
   create_namespace = true
   wait             = true
@@ -63,7 +63,7 @@ resource "helm_release" "argocd" {
   name             = "argocd"
   repository       = "https://argoproj.github.io/argo-helm"
   chart            = "argo-cd"
-  version          = "9.4.1"
+  version          = var.argocd_chart_version
   namespace        = "argocd"
   create_namespace = true
   wait             = true

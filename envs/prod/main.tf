@@ -19,8 +19,7 @@ module "eks" {
   desired_nodes          = var.desired_nodes
   min_nodes              = var.min_nodes
   max_nodes              = var.max_nodes
-  admin_user_arn         = var.admin_user_arn
-  cicd_role_arn          = var.cicd_role_arn
+  access_entries         = var.access_entries
   secrets_manager_prefix = var.secrets_manager_prefix
 }
 

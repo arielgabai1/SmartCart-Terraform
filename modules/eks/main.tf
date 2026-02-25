@@ -14,29 +14,24 @@ locals {
   eks_addons = {
     ebs-csi = {
       name     = "aws-ebs-csi-driver"
-      version  = "v1.55.0-eksbuild.2"
+      version  = var.addon_versions["ebs-csi"]
       role_arn = aws_iam_role.ebs_csi_driver.arn
       config   = null
     }
     metrics-server = {
       name     = "metrics-server"
-      version  = "v0.8.1-eksbuild.1"
+      version  = var.addon_versions["metrics-server"]
       role_arn = null
       config   = null
     }
     vpc-cni = {
       name     = "vpc-cni"
-      version  = "v1.21.1-eksbuild.1"
+      version  = var.addon_versions["vpc-cni"]
       role_arn = null
       config   = jsonencode({ enableNetworkPolicy = "true" })
     }
   }
 
-  # Principals granted cluster-admin
-  access_entries = {
-    admin = var.admin_user_arn
-    cicd  = var.cicd_role_arn
-  }
 }
 
 data "aws_region" "current" {}
@@ -96,21 +91,20 @@ resource "aws_iam_openid_connect_provider" "eks" {
 
 # Cluster Access
 
-# Iterates local.access_entries (admin + optional cicd) and grants each cluster-admin
 resource "aws_eks_access_entry" "main" {
-  for_each      = local.access_entries
+  for_each      = var.access_entries
   cluster_name  = aws_eks_cluster.main.name
-  principal_arn = each.value
+  principal_arn = each.value.principal_arn
 }
 
 resource "aws_eks_access_policy_association" "main" {
-  for_each      = local.access_entries
+  for_each      = var.access_entries
   cluster_name  = aws_eks_cluster.main.name
-  policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  policy_arn    = each.value.policy_arn
   principal_arn = aws_eks_access_entry.main[each.key].principal_arn
 
   access_scope {
-    type = "cluster"
+    type = each.value.access_scope_type
   }
 }
 

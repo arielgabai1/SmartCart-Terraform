@@ -33,14 +33,23 @@ variable "max_nodes" {
   description = "Maximum nodes the auto-scaler can scale up to"
 }
 
-variable "admin_user_arn" {
-  type        = string
-  description = "IAM user ARN granted cluster-admin (Terraform operator)"
+variable "access_entries" {
+  type = map(object({
+    principal_arn     = string
+    policy_arn        = string
+    access_scope_type = string
+  }))
+  description = "Map of cluster access entries; each key is a logical name, value defines the IAM principal, policy ARN, and scope type"
 }
 
-variable "cicd_role_arn" {
-  type        = string
-  description = "IAM role ARN for the CI/CD pipeline (Jenkins)"
+variable "addon_versions" {
+  type = map(string)
+  default = {
+    ebs-csi        = "v1.55.0-eksbuild.2"
+    metrics-server = "v0.8.1-eksbuild.1"
+    vpc-cni        = "v1.21.1-eksbuild.1"
+  }
+  description = "Version strings for EKS managed addons, keyed by addon short name"
 }
 
 variable "secrets_manager_prefix" {

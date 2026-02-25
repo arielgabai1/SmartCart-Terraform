@@ -46,14 +46,13 @@ variable "max_nodes" {
   description = "Hard ceiling on node group size"
 }
 
-variable "admin_user_arn" {
-  type        = string
-  description = "IAM user ARN granted cluster-admin via EKS access entry"
-}
-
-variable "cicd_role_arn" {
-  type        = string
-  description = "Jenkins IAM role ARN allowed to push images and update the cluster"
+variable "access_entries" {
+  type = map(object({
+    principal_arn     = string
+    policy_arn        = string
+    access_scope_type = string
+  }))
+  description = "Map of cluster access entries; each key is a logical name, value defines the IAM principal, policy ARN, and scope type"
 }
 
 # GitOps

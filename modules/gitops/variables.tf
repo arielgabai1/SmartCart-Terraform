@@ -27,3 +27,15 @@ variable "secrets_manager_prefix" {
   type        = string
   description = "Secrets Manager secret name/path that contains the gitlab_token property"
 }
+
+variable "eso_chart_version" {
+  type        = string
+  default     = "1.3.2"
+  description = "Helm chart version for External Secrets Operator"
+}
+
+variable "argocd_chart_version" {
+  type        = string
+  default     = "9.4.1"
+  description = "Helm chart version for Argo CD"
+}
