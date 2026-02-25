@@ -76,7 +76,6 @@ resource "helm_release" "argocd" {
           enabled          = true
           ingressClassName = "nginx"
           hostname         = var.argocd_domain
-          tls              = true
           annotations = {
             "nginx.org/redirect-to-https"       = "true"
           }
