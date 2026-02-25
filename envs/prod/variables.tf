@@ -51,8 +51,9 @@ variable "access_entries" {
     principal_arn     = string
     policy_arn        = string
     access_scope_type = string
+    namespaces        = optional(list(string), [])
   }))
-  description = "Map of cluster access entries; each key is a logical name, value defines the IAM principal, policy ARN, and scope type"
+  description = "Map of cluster access entries; each key is a logical name, value defines the IAM principal, policy ARN, scope type, and optional namespace list"
 }
 
 # GitOps

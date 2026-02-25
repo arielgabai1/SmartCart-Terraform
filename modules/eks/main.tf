@@ -104,7 +104,8 @@ resource "aws_eks_access_policy_association" "main" {
   principal_arn = aws_eks_access_entry.main[each.key].principal_arn
 
   access_scope {
-    type = each.value.access_scope_type
+    type       = each.value.access_scope_type
+    namespaces = each.value.namespaces
   }
 }
 
