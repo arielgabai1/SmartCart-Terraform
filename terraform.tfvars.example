@@ -1,34 +1,40 @@
-# General Settings
+# General
+aws_region   = "your-aws-region"
 project_name = "smartcart"
-aws_region   = "your_aws_region"
 
-# Network Configuration
+# Network
 vpc_cidr = "10.0.0.0/16"
-az_count = 2
+az_count = 3 
 
-# EKS Cluster Configuration
-eks_version   = "1.35"
-instance_type = "desired_instance_type"
-desired_nodes = 2
-min_nodes     = 1
-max_nodes     = 3
+# EKS
+eks_version    = "1.35"
+instance_type  = "t3a.medium"
+desired_nodes  = 3
+min_nodes      = 3
+max_nodes      = 4
 
-# REPLACE THIS with your own IAM User ARN to get admin access in the console
-admin_user_arn = "arn:aws:iam::123456789012:user/YourName"
-cicd_role_arn  = "arn:aws:iam::123456789012:role/YourCICDRole"
-
-# ArgoCD
-argocd_domain = "argocd.yourdomain.com"
+# add/remove entries to manage EKS cluster access
+access_entries = {
+  admin = {
+    principal_arn     = "arn:aws:iam::123456789012:user/YourName"
+    policy_arn        = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope_type = "cluster"
+  }
+  user = {
+    principal_arn     = "arn:aws:iam::123456789012:role/YourName"
+    policy_arn        = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope_type = "cluster"
+  }
+}
 
 # GitOps
+argocd_domain          = "argocd.yourdomain.com"
 gitops_repo_url        = "https://gitlab.com/youruser/your-gitops-repo.git"
-gitops_username        = "youruser"
-secrets_manager_prefix = "smartcart/secrets"
+gitops_username        = "youruser"                # used for ArgoCD repo credentials
+secrets_manager_prefix = "smartcart/secrets"        # AWS Secrets Manager path prefix for ESO
 
-# CDN
-frontend_domain   = "smartcart.yourdomain.com"
-api_origin_domain = "origin.yourdomain.com"
-
-# Cloudflare
-# cloudflare_api_token = "your-cloudflare-api-token"
-# cloudflare_zone_id   = "your-cloudflare-zone-id"
+# Cloudflare - used for DNS automation and CDN
+cloudflare_api_token = "your-cloudflare-api-token"  # API token with DNS edit permissions
+cloudflare_zone_id   = "your-cloudflare-zone-id"
+frontend_domain      = "smartcart.yourdomain.com"   # S3 + CloudFront CDN
+api_origin_domain    = "origin.yourdomain.com"      # K8s ingress origin for CloudFront
